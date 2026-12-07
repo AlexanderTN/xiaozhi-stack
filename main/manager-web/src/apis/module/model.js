@@ -56,7 +56,7 @@ export default {
       })
       .networkFail((err) => {
         console.error('获取供应器列表失败:', err)
-        this.$message.error('获取供应器列表失败')
+        this.$message.error('Failed to load provider list')
         RequestService.reAjaxFun(() => {
           this.getModelProviders(modelType, callback)
         })
@@ -313,7 +313,7 @@ export default {
         callback(res);
       })
       .networkFail((err) => {
-        this.$message.error(err.msg || '获取供应器列表失败');
+        this.$message.error(err.msg || 'Failed to load provider list');
         RequestService.reAjaxFun(() => {
           this.getModelProviders(params, callback);
         });

@@ -20,7 +20,7 @@
           v-if="showSelection"
           width="55"
           align="center"
-          label="选择"
+          label="Select"
         >
           <template slot-scope="scope">
             <slot
