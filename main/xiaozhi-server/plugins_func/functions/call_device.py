@@ -58,7 +58,7 @@ async def call_device(conn: "ConnectionHandler", nickname: str):
     api_url = api_config.get("url")
     api_secret = api_config.get("secret")
     if not api_url or not api_secret:
-        logger.bind(tag=TAG).error("manager-api配置缺失")   
+        logger.bind(tag=TAG).error("manager-api config missing")
         return _failed_reply("配置错误，请稍后再试")
 
     headers = {"Authorization": f"Bearer {api_secret}"}
@@ -78,7 +78,7 @@ async def call_device(conn: "ConnectionHandler", nickname: str):
         )
         result = resp.json()
     except httpx.HTTPError as e:
-        logger.bind(tag=TAG).error(f"呼叫请求失败: {e}")
+        logger.bind(tag=TAG).error(f"Call request failed: {e}")
         return _failed_reply("呼叫失败，请稍后再试")
 
     if result.get("code") != 0:

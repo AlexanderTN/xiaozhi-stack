@@ -36,13 +36,13 @@ class ASRProvider(ASRProviderBase):
     ) -> Tuple[Optional[str], Optional[str]]:
         """将语音数据转换为文本"""
         if not opus_data:
-            logger.bind(tag=TAG).warning("音频数据为空！")
+            logger.bind(tag=TAG).warning("Audio data is empty!")
             return None, None
 
         try:
             # 检查配置是否已设置
             if not self.secret_id or not self.secret_key:
-                logger.bind(tag=TAG).error("腾讯云语音识别配置未设置，无法进行识别")
+                logger.bind(tag=TAG).error("Tencent Cloud ASR not configured, cannot recognize")
                 return None, None
 
             if artifacts is None:
@@ -63,13 +63,13 @@ class ASRProvider(ASRProviderBase):
 
             if result:
                 logger.bind(tag=TAG).debug(
-                    f"腾讯云语音识别耗时: {time.time() - start_time:.3f}s | 结果: {result}"
+                    f"Tencent Cloud ASR time: {time.time() - start_time:.3f}s | result: {result}"
                 )
 
             return result, artifacts.file_path
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"处理音频时发生错误！{e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"Error processing audio! {e}", exc_info=True)
             return None, None
 
     def _build_request_body(self, base64_audio: str) -> str:
@@ -167,7 +167,7 @@ class ASRProvider(ASRProviderBase):
             return timestamp, authorization
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"生成认证头失败: {e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"Failed to build auth header: {e}", exc_info=True)
             raise RuntimeError(f"生成认证头失败: {e}")
 
     def _send_request(
@@ -203,11 +203,11 @@ class ASRProvider(ASRProviderBase):
             if "Response" in response_json and "Result" in response_json["Response"]:
                 return response_json["Response"]["Result"]
             else:
-                logger.bind(tag=TAG).warning(f"响应中没有识别结果: {response_json}")
+                logger.bind(tag=TAG).warning(f"No recognition result in response: {response_json}")
                 return ""
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"发送请求失败: {e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"Request failed: {e}", exc_info=True)
             return None
 
     def _sha256_hex(self, data: str) -> str:

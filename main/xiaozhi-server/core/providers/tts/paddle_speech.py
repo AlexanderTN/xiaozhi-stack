@@ -144,7 +144,7 @@ class TTSProvider(TTSProviderBase):
                 if not self.delete_audio_file and self.save_path:
                     with open(self.save_path, "wb") as f:
                         f.write(wav_data)
-                    logger.bind(tag=TAG).info(f"音频文件已保存到: {self.save_path}")
+                    logger.bind(tag=TAG).info(f"Audio file saved to: {self.save_path}")
                 
                 # 返回或保存音频数据
                 if output_file:

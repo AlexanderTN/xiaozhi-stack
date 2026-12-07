@@ -63,7 +63,7 @@ class LLMProvider(LLMProviderBase):
                 setattr(self, param, None)
 
         logger.debug(
-            f"意图识别参数初始化: {self.temperature}, {self.max_tokens}, {self.top_p}, {self.frequency_penalty}"
+            f"Intent params initialized: {self.temperature}, {self.max_tokens}, {self.top_p}, {self.frequency_penalty}"
         )
 
         model_key_msg = check_model_key("LLM", self.api_key)
@@ -86,7 +86,7 @@ class LLMProvider(LLMProviderBase):
         for disabled_domain, params in THINKING_DISABLED_DOMAINS.items():
             if disabled_domain in domain:
                 request_params.setdefault("extra_body", {}).update(params)
-                logger.bind(tag=TAG).info(f"为域名 {domain} 禁用思考模式，参数: {params}")
+                logger.bind(tag=TAG).info(f"Thinking disabled for domain {domain}, params: {params}")
                 break
 
     def response(self, session_id, dialogue, **kwargs):
@@ -171,9 +171,9 @@ class LLMProvider(LLMProviderBase):
                 elif isinstance(getattr(chunk, "usage", None), CompletionUsage):
                     usage_info = getattr(chunk, "usage", None)
                     logger.bind(tag=TAG).info(
-                        f"Token 消耗：输入 {getattr(usage_info, 'prompt_tokens', '未知')}，"
-                        f"输出 {getattr(usage_info, 'completion_tokens', '未知')}，"
-                        f"共计 {getattr(usage_info, 'total_tokens', '未知')}"
+                        f"Token usage: input {getattr(usage_info, 'prompt_tokens', 'unknown')}, "
+                        f"output {getattr(usage_info, 'completion_tokens', 'unknown')}, "
+                        f"total {getattr(usage_info, 'total_tokens', 'unknown')}"
                     )
         finally:
             stream.close()

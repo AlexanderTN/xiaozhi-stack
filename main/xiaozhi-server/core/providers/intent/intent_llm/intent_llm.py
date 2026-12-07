@@ -152,7 +152,7 @@ class IntentProvider(IntentProviderBase):
 
         # 打印使用的模型信息
         model_info = getattr(self.llm, "model_name", str(self.llm.__class__.__name__))
-        logger.bind(tag=TAG).debug(f"使用意图识别模型: {model_info}")
+        logger.bind(tag=TAG).debug(f"Intent model: {model_info}")
 
         # 计算缓存键
         cache_key = hashlib.md5((conn.device_id + text).encode()).hexdigest()
@@ -162,7 +162,7 @@ class IntentProvider(IntentProviderBase):
         if cached_intent is not None:
             cache_time = time.time() - total_start_time
             logger.bind(tag=TAG).debug(
-                f"使用缓存的意图: {cache_key} -> {cached_intent}, 耗时: {cache_time:.4f}秒"
+                f"Cached intent: {cache_key} -> {cached_intent}, time: {cache_time:.4f}s"
             )
             return cached_intent
 
@@ -207,11 +207,11 @@ class IntentProvider(IntentProviderBase):
 
         # 记录预处理完成时间
         preprocess_time = time.time() - total_start_time
-        logger.bind(tag=TAG).debug(f"意图识别预处理耗时: {preprocess_time:.4f}秒")
+        logger.bind(tag=TAG).debug(f"Intent preprocessing time: {preprocess_time:.4f}s")
 
         # 使用LLM进行意图识别
         llm_start_time = time.time()
-        logger.bind(tag=TAG).debug(f"开始LLM意图识别调用, 模型: {model_info}")
+        logger.bind(tag=TAG).debug(f"Starting LLM intent call, model: {model_info}")
 
         try:
             # 使用 to_thread 将同步阻塞调用放到线程池中，避免阻塞事件循环
@@ -227,7 +227,7 @@ class IntentProvider(IntentProviderBase):
         # 记录LLM调用完成时间
         llm_time = time.time() - llm_start_time
         logger.bind(tag=TAG).debug(
-            f"外挂的大模型意图识别完成, 模型: {model_info}, 调用耗时: {llm_time:.4f}秒"
+            f"External LLM intent recognition done, model: {model_info}, call time: {llm_time:.4f}s"
         )
 
         # 记录后处理开始时间
@@ -243,7 +243,7 @@ class IntentProvider(IntentProviderBase):
         # 记录总处理时间
         total_time = time.time() - total_start_time
         logger.bind(tag=TAG).debug(
-            f"【意图识别性能】模型: {model_info}, 总耗时: {total_time:.4f}秒, LLM调用: {llm_time:.4f}秒, 查询: '{text[:20]}...'"
+            f"[Intent perf] model: {model_info}, total: {total_time:.4f}s, LLM call: {llm_time:.4f}s, query: '{text[:20]}...'"
         )
 
         # 尝试解析为JSON
@@ -257,14 +257,14 @@ class IntentProvider(IntentProviderBase):
 
                 # 记录识别到的function call
                 logger.bind(tag=TAG).info(
-                    f"llm 识别到意图: {function_name}, 参数: {function_args}"
+                    f"LLM intent: {function_name}, args: {function_args}"
                 )
 
                 # 处理不同类型的意图
                 if function_name == "result_for_context":
                     # 处理基础信息查询，直接从context构建结果
                     logger.bind(tag=TAG).info(
-                        "检测到result_for_context意图，将使用上下文信息直接回答"
+                        "result_for_context intent, answering from context"
                     )
 
                 elif function_name == "continue_chat":
@@ -279,18 +279,18 @@ class IntentProvider(IntentProviderBase):
 
                 else:
                     # 处理函数调用
-                    logger.bind(tag=TAG).info(f"检测到函数调用意图: {function_name}")
+                    logger.bind(tag=TAG).info(f"Function call intent: {function_name}")
 
             # 统一缓存处理和返回
             self.cache_manager.set(self.CacheType.INTENT, cache_key, intent)
             postprocess_time = time.time() - postprocess_start_time
-            logger.bind(tag=TAG).debug(f"意图后处理耗时: {postprocess_time:.4f}秒")
+            logger.bind(tag=TAG).debug(f"Intent postprocessing time: {postprocess_time:.4f}s")
             return intent
         except json.JSONDecodeError:
             # 后处理时间
             postprocess_time = time.time() - postprocess_start_time
             logger.bind(tag=TAG).error(
-                f"无法解析意图JSON: {intent}, 后处理耗时: {postprocess_time:.4f}秒"
+                f"Cannot parse intent JSON: {intent}, postprocessing time: {postprocess_time:.4f}s"
             )
             # 如果解析失败，默认返回继续聊天意图
             return '{"function_call": {"name": "continue_chat"}}'

@@ -69,7 +69,7 @@ async def search_from_ragflow(conn: "ConnectionHandler", question=None):
 
             # 安全地记录错误信息
             logger.bind(tag=TAG).error(
-                f"RAGFlow API调用失败，响应码：{error_code}，错误详情：{error_detail}，完整响应：{result}"
+                f"RAGFlow API call failed, code: {error_code}, Error details: {error_detail}, full response: {result}"
             )
 
             # 构建详细的错误响应
@@ -134,7 +134,7 @@ async def search_from_ragflow(conn: "ConnectionHandler", question=None):
         # 其他异常
         error_type = type(e).__name__
         logger.bind(tag=TAG).error(
-            f"RAGflow处理异常，异常类型：{error_type}，详情：{str(e)}"
+            f"RAGFlow error, type: {error_type}, details: {str(e)}"
         )
 
         # 提供详细的错误信息

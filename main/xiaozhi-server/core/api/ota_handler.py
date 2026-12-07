@@ -99,7 +99,7 @@ class OTAHandler(BaseHandler):
                 f"Firmware cache refreshed: {len(files_by_model)} models"
             )
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"刷新固件缓存失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to refresh firmware cache: {e}")
             # keep previous cache if any
 
     def generate_password_signature(self, content: str, secret_key: str) -> str:
@@ -119,7 +119,7 @@ class OTAHandler(BaseHandler):
             signature = hmac_obj.digest()
             return base64.b64encode(signature).decode("utf-8")
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"生成MQTT密码签名失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to generate MQTT password signature: {e}")
             return ""
 
     def _get_websocket_url(self, local_ip: str, port: int) -> str:
@@ -151,19 +151,19 @@ class OTAHandler(BaseHandler):
         """
         try:
             data = await request.text()
-            self.logger.bind(tag=TAG).debug(f"OTA请求方法: {request.method}")
-            self.logger.bind(tag=TAG).debug(f"OTA请求头: {request.headers}")
-            self.logger.bind(tag=TAG).debug(f"OTA请求数据: {data}")
+            self.logger.bind(tag=TAG).debug(f"OTA request method: {request.method}")
+            self.logger.bind(tag=TAG).debug(f"OTA request headers: {request.headers}")
+            self.logger.bind(tag=TAG).debug(f"OTA request data: {data}")
 
             device_id = request.headers.get("device-id", "")
             if device_id:
-                self.logger.bind(tag=TAG).info(f"OTA请求设备ID: {device_id}")
+                self.logger.bind(tag=TAG).info(f"OTA request device ID: {device_id}")
             else:
                 raise Exception("OTA请求设备ID为空")
 
             client_id = request.headers.get("client-id", "")
             if client_id:
-                self.logger.bind(tag=TAG).info(f"OTA请求ClientID: {client_id}")
+                self.logger.bind(tag=TAG).info(f"OTA request ClientID: {client_id}")
             else:
                 raise Exception("OTA请求ClientID为空")
 
@@ -239,7 +239,7 @@ class OTAHandler(BaseHandler):
                 try:
                     group_id = f"GID_{device_model}".replace(":", "_").replace(" ", "_")
                 except Exception as e:
-                    self.logger.bind(tag=TAG).error(f"获取设备型号失败: {e}")
+                    self.logger.bind(tag=TAG).error(f"Failed to get device model: {e}")
                     group_id = "GID_default"
 
                 mac_address_safe = device_id.replace(":", "_")
@@ -253,7 +253,7 @@ class OTAHandler(BaseHandler):
                         "utf-8"
                     )
                 except Exception as e:
-                    self.logger.bind(tag=TAG).error(f"生成用户名失败: {e}")
+                    self.logger.bind(tag=TAG).error(f"Failed to generate username: {e}")
                     username = ""
 
                 # 生成密码
@@ -266,7 +266,7 @@ class OTAHandler(BaseHandler):
                     if not password:
                         password = ""  # 签名失败则留空，由设备决定是否允许无密码
                 else:
-                    self.logger.bind(tag=TAG).warning("缺少MQTT签名密钥，密码留空")
+                    self.logger.bind(tag=TAG).warning("Missing MQTT signing key, leaving password empty")
 
                 # 构建MQTT配置（直接使用 mqtt_gateway 字符串）
                 return_json["mqtt"] = {
@@ -277,7 +277,7 @@ class OTAHandler(BaseHandler):
                     "publish_topic": "device-server",
                     "subscribe_topic": f"devices/p2p/{mac_address_safe}",
                 }
-                self.logger.bind(tag=TAG).info(f"为设备 {device_id} 下发MQTT网关配置")
+                self.logger.bind(tag=TAG).info(f"Device {device_id}: sending MQTT gateway config")
 
             else:  # 未配置 mqtt_gateway，下发 WebSocket
                 # 如果开启了认证，则进行认证校验
@@ -294,7 +294,7 @@ class OTAHandler(BaseHandler):
                     "token": token,
                 }
                 self.logger.bind(tag=TAG).info(
-                    f"未配置MQTT网关，为设备 {device_id} 下发WebSocket配置"
+                    f"MQTT gateway not configured, device {device_id}: sending WebSocket config"
                 )
 
             # Now check firmware files for updates
@@ -304,7 +304,7 @@ class OTAHandler(BaseHandler):
                 candidates = files_by_model.get(device_model, [])
 
                 self.logger.bind(tag=TAG).info(
-                    f"查找型号 {device_model} 的固件，找到 {len(candidates)} 个候选"
+                    f"Searching firmware for model {device_model}, found {len(candidates)} candidates"
                 )
 
                 chosen_url = ""
@@ -327,22 +327,22 @@ class OTAHandler(BaseHandler):
                     return_json["firmware"]["version"] = chosen_version
                     return_json["firmware"]["url"] = chosen_url
                     self.logger.bind(tag=TAG).info(
-                        f"为设备 {device_id} 下发固件 {chosen_version} [如果地址前缀有误，请检查配置文件中的server.vision_explain]-> {chosen_url} "
+                        f"Device {device_id}: sending firmware {chosen_version} [if the URL prefix is wrong, check server.vision_explain in the config]-> {chosen_url} "
                     )
                 else:
                     self.logger.bind(tag=TAG).info(
-                        f"设备 {device_id} 固件已是最新: {device_version}"
+                        f"Device {device_id} firmware is already up to date: {device_version}"
                     )
 
             except Exception as e:
-                self.logger.bind(tag=TAG).error(f"检查固件版本时出错: {e}")
+                self.logger.bind(tag=TAG).error(f"Error checking firmware version: {e}")
 
             response = web.Response(
                 text=json.dumps(return_json, separators=(",", ":")),
                 content_type="application/json",
             )
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"OTA POST处理异常: {e}")
+            self.logger.bind(tag=TAG).error(f"OTA POST processing exception: {e}")
             return_json = {"success": False, "message": "request error."}
             response = web.Response(
                 text=json.dumps(return_json, separators=(",", ":")),
@@ -363,7 +363,7 @@ class OTAHandler(BaseHandler):
             message = f"OTA接口运行正常，向设备发送的websocket地址是：{websocket_url}"
             response = web.Response(text=message, content_type="text/plain")
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"OTA GET请求异常: {e}")
+            self.logger.bind(tag=TAG).error(f"OTA GET request exception: {e}")
             response = web.Response(text="OTA接口异常", content_type="text/plain")
         finally:
             self._add_cors_headers(response)
@@ -405,7 +405,7 @@ class OTAHandler(BaseHandler):
         except web.HTTPError as e:
             resp = e
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"固件下载异常: {e}")
+            self.logger.bind(tag=TAG).error(f"Firmware download exception: {e}")
             resp = web.Response(text="download error", status=500)
         finally:
             try:

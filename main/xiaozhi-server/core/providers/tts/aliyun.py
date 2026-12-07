@@ -172,7 +172,7 @@ class TTSProvider(TTSProviderBase):
 
     async def text_to_speak(self, text, output_file):
         if self._is_token_expired():
-            logger.warning("Token已过期，正在自动刷新...")
+            logger.warning("Token expired, refreshing automatically...")
             self._refresh_token()
         request_json = {
             "appkey": self.appkey,

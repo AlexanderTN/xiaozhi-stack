@@ -76,7 +76,7 @@ class ServerTextMessageHandler(TextMessageHandler):
                     )
                 )
             except Exception as e:
-                conn.logger.bind(tag=TAG).error(f"更新配置失败: {str(e)}")
+                conn.logger.bind(tag=TAG).error(f"Failed to update config: {str(e)}")
                 await conn.websocket.send(
                     json.dumps(
                         {

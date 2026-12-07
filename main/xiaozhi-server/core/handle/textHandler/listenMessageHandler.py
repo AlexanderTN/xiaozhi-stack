@@ -30,7 +30,7 @@ class ListenTextMessageHandler(TextMessageHandler):
         if "mode" in msg_json:
             conn.client_listen_mode = msg_json["mode"]
             conn.logger.bind(tag=TAG).debug(
-                f"客户端拾音模式：{conn.client_listen_mode}"
+                f"Client listen mode: {conn.client_listen_mode}"
             )
         if msg_json["state"] == "start":
             # 设备从播放模式切回录音模式,清除所有音频状态和缓冲区
@@ -66,7 +66,7 @@ class ListenTextMessageHandler(TextMessageHandler):
                 if original_text.startswith("[device_call]"):
                     # 提取 tag 后的文本
                     call_text = original_text[len("[device_call]"):].strip()
-                    conn.logger.bind(tag=TAG).info(f"收到设备呼叫指令: {call_text}")
+                    conn.logger.bind(tag=TAG).info(f"Device call command: {call_text}")
 
                     # 标记为来电接听模式
                     conn.incoming_call = True

@@ -118,7 +118,7 @@ async def fetch_city_info(location, api_key, api_host):
     data = response.json()
     if data.get("error") is not None:
         logger.bind(tag=TAG).error(
-            f"获取天气失败，原因：{data.get('error', {}).get('detail')}"
+            f"Failed to get weather, reason: {data.get('error', {}).get('detail')}"
         )
         return None
     return data.get("location", [])[0] if data.get("location") else None

@@ -38,18 +38,18 @@ def setup_proxy_env(http_proxy: str | None, https_proxy: str | None):
         ok_http = test_proxy(http_proxy, test_http_url)
         if ok_http:
             os.environ["HTTP_PROXY"] = http_proxy
-            log.bind(tag=TAG).info(f"配置提供的Gemini HTTPS代理连通成功: {http_proxy}")
+            log.bind(tag=TAG).info(f"Gemini HTTPS proxy reachable: {http_proxy}")
         else:
-            log.bind(tag=TAG).warning(f"配置提供的Gemini HTTP代理不可用: {http_proxy}")
+            log.bind(tag=TAG).warning(f"Gemini HTTP proxy unreachable: {http_proxy}")
 
     if https_proxy:
         ok_https = test_proxy(https_proxy, test_https_url)
         if ok_https:
             os.environ["HTTPS_PROXY"] = https_proxy
-            log.bind(tag=TAG).info(f"配置提供的Gemini HTTPS代理连通成功: {https_proxy}")
+            log.bind(tag=TAG).info(f"Gemini HTTPS proxy reachable: {https_proxy}")
         else:
             log.bind(tag=TAG).warning(
-                f"配置提供的Gemini HTTPS代理不可用: {https_proxy}"
+                f"Gemini HTTPS proxy unreachable: {https_proxy}"
             )
 
     # 如果https_proxy不可用，但http_proxy可用且能走通https，则复用http_proxy作为https_proxy
@@ -57,11 +57,11 @@ def setup_proxy_env(http_proxy: str | None, https_proxy: str | None):
         if test_proxy(http_proxy, test_https_url):
             os.environ["HTTPS_PROXY"] = http_proxy
             ok_https = True
-            log.bind(tag=TAG).info(f"复用HTTP代理作为HTTPS代理: {http_proxy}")
+            log.bind(tag=TAG).info(f"Reusing HTTP proxy as HTTPS proxy: {http_proxy}")
 
     if not ok_http and not ok_https:
         log.bind(tag=TAG).error(
-            f"Gemini 代理设置失败: HTTP 和 HTTPS 代理都不可用，请检查配置"
+            f"Gemini proxy setup failed: neither HTTP nor HTTPS proxy is reachable, check config"
         )
         raise RuntimeError("HTTP 和 HTTPS 代理都不可用，请检查配置")
 
@@ -79,11 +79,11 @@ class LLMProvider(LLMProviderBase):
 
         if http_proxy or https_proxy:
             log.bind(tag=TAG).info(
-                f"检测到Gemini代理配置，开始测试代理连通性和设置代理环境..."
+                f"Gemini proxy configured, testing connectivity and setting environment..."
             )
             setup_proxy_env(http_proxy, https_proxy)
             log.bind(tag=TAG).info(
-                f"Gemini 代理设置成功 - HTTP: {http_proxy}, HTTPS: {https_proxy}"
+                f"Gemini proxy set - HTTP: {http_proxy}, HTTPS: {https_proxy}"
             )
         # 配置API密钥
         genai.configure(api_key=self.api_key)
@@ -101,8 +101,51 @@ class LLMProvider(LLMProviderBase):
             max_output_tokens=2048,
         )
 
-    @staticmethod
-    def _build_tools(funcs: List[Dict[str, Any]] | None):
+    _SCHEMA_KEYS = {"type", "format", "description", "nullable", "enum", "items", "properties", "required"}
+
+    @classmethod
+    def _clean_schema(cls, schema):
+        """Keep only the JSON Schema fields the google-generativeai Schema proto accepts
+        (device MCP tools send minimum/maximum/default etc., which it rejects)."""
+        if not isinstance(schema, dict):
+            return schema
+        out = {}
+        for k, v in schema.items():
+            if k not in cls._SCHEMA_KEYS:
+                continue
+            if k == "type" and isinstance(v, list):
+                non_null = [t for t in v if t != "null"]
+                if len(non_null) < len(v):
+                    out["nullable"] = True
+                v = non_null[0] if non_null else "string"
+            elif k == "properties":
+                v = {name: cls._clean_schema(sub) for name, sub in (v or {}).items()}
+            elif k == "items":
+                v = cls._clean_schema(v)
+            elif k == "enum":
+                v = [str(e) for e in v]
+            out[k] = v
+        if out.get("type") == "object" and not out.get("properties"):
+            return None
+        if "required" in out:
+            out["required"] = [r for r in out["required"] if r in out.get("properties", {})]
+            if not out["required"]:
+                del out["required"]
+        return out
+
+    @classmethod
+    def _plain_args(cls, value):
+        """Convert proto args to plain JSON; the SDK returns every number as float (40 -> 40.0)."""
+        if hasattr(value, "items"):
+            return {k: cls._plain_args(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)) or type(value).__name__ == "RepeatedComposite":
+            return [cls._plain_args(v) for v in value]
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value
+
+    @classmethod
+    def _build_tools(cls, funcs: List[Dict[str, Any]] | None):
         if not funcs:
             return None
         return [
@@ -111,7 +154,7 @@ class LLMProvider(LLMProviderBase):
                     types.FunctionDeclaration(
                         name=f["function"]["name"],
                         description=f["function"]["description"],
-                        parameters=f["function"]["parameters"],
+                        parameters=cls._clean_schema(f["function"].get("parameters")),
                     )
                     for f in funcs
                 ]
@@ -170,7 +213,7 @@ class LLMProvider(LLMProviderBase):
             generation_config=self.gen_cfg,
             tools=tools,
             stream=True,
-            timeout=self.timeout,
+            request_options={"timeout": self.timeout},
         )
 
         try:
@@ -187,7 +230,7 @@ class LLMProvider(LLMProviderBase):
                                 function=SimpleNamespace(
                                     name=fc.name,
                                     arguments=json.dumps(
-                                        dict(fc.args), ensure_ascii=False
+                                        self._plain_args(fc.args), ensure_ascii=False
                                     ),
                                 ),
                             )

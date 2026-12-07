@@ -34,11 +34,11 @@ async def connect_mcp_endpoint(mcp_endpoint_url: str, conn=None) -> MCPEndpointC
         # 获取工具列表
         await send_mcp_endpoint_tools_list(mcp_client)
 
-        logger.bind(tag=TAG).info("MCP接入点连接成功")
+        logger.bind(tag=TAG).info("MCP endpoint connected")
         return mcp_client
 
     except Exception as e:
-        logger.bind(tag=TAG).error(f"连接MCP接入点失败: {e}")
+        logger.bind(tag=TAG).error(f"Failed to connect MCP endpoint: {e}")
         return None
 
 
@@ -48,9 +48,9 @@ async def _message_listener(mcp_client: MCPEndpointClient):
         async for message in mcp_client.websocket:
             await handle_mcp_endpoint_message(mcp_client, message)
     except websockets.exceptions.ConnectionClosed:
-        logger.bind(tag=TAG).info("MCP接入点连接已关闭")
+        logger.bind(tag=TAG).info("MCP endpoint connection closed")
     except Exception as e:
-        logger.bind(tag=TAG).error(f"MCP接入点消息监听器错误: {e}")
+        logger.bind(tag=TAG).error(f"MCP endpoint listener error: {e}")
     finally:
         await mcp_client.set_ready(False)
 
@@ -59,10 +59,10 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
     """处理MCP接入点消息"""
     try:
         payload = json.loads(message)
-        logger.bind(tag=TAG).debug(f"收到MCP接入点消息: {payload}")
+        logger.bind(tag=TAG).debug(f"MCP endpoint message: {payload}")
 
         if not isinstance(payload, dict):
-            logger.bind(tag=TAG).error("MCP接入点消息格式错误")
+            logger.bind(tag=TAG).error("Malformed MCP endpoint message")
             return
 
         # Handle result
@@ -75,29 +75,29 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
             # Check for tool call response first
             if msg_id in mcp_client.call_results:
                 logger.bind(tag=TAG).debug(
-                    f"收到工具调用响应，ID: {msg_id}, 结果: {result}"
+                    f"Tool call response, ID: {msg_id}, result: {result}"
                 )
                 await mcp_client.resolve_call_result(msg_id, result)
                 return
 
             if msg_id == 1:  # mcpInitializeID
-                logger.bind(tag=TAG).debug("收到MCP接入点初始化响应")
+                logger.bind(tag=TAG).debug("MCP endpoint init response")
                 if result is not None and isinstance(result, dict):
                     server_info = result.get("serverInfo")
                     if isinstance(server_info, dict):
                         name = server_info.get("name")
                         version = server_info.get("version")
                         logger.bind(tag=TAG).info(
-                            f"MCP接入点服务器信息: name={name}, version={version}"
+                            f"MCP endpoint server info: name={name}, version={version}"
                         )
                 else:
                     logger.bind(tag=TAG).warning(
-                        "MCP接入点初始化响应结果为空或格式错误"
+                        "MCP endpoint init result empty or malformed"
                     )
                 return
 
             elif msg_id == 2:  # mcpToolsListID
-                logger.bind(tag=TAG).debug("收到MCP接入点工具列表响应")
+                logger.bind(tag=TAG).debug("MCP endpoint tool list response")
                 if (
                     result is not None
                     and isinstance(result, dict)
@@ -105,11 +105,11 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                 ):
                     tools_data = result["tools"]
                     if not isinstance(tools_data, list):
-                        logger.bind(tag=TAG).error("工具列表格式错误")
+                        logger.bind(tag=TAG).error("Malformed tool list")
                         return
 
                     logger.bind(tag=TAG).info(
-                        f"MCP接入点支持的工具数量: {len(tools_data)}"
+                        f"MCP endpoint tool count: {len(tools_data)}"
                     )
 
                     for i, tool in enumerate(tools_data):
@@ -142,7 +142,7 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                             "inputSchema": input_schema,
                         }
                         await mcp_client.add_tool(new_tool)
-                        logger.bind(tag=TAG).debug(f"MCP接入点工具 #{i+1}: {name}")
+                        logger.bind(tag=TAG).debug(f"MCP endpoint tool #{i+1}: {name}")
 
                     # 替换所有工具描述中的工具名称
                     for tool_data in mcp_client.tools.values():
@@ -163,7 +163,7 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                     )
                     if next_cursor:
                         logger.bind(tag=TAG).info(
-                            f"有更多工具，nextCursor: {next_cursor}"
+                            f"More tools, nextCursor: {next_cursor}"
                         )
                         await send_mcp_endpoint_tools_list_continue(
                             mcp_client, next_cursor
@@ -171,7 +171,7 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                     else:
                         await mcp_client.set_ready(True)
                         logger.bind(tag=TAG).info(
-                            "所有MCP接入点工具已获取，客户端准备就绪"
+                            "All MCP endpoint tools fetched, client ready"
                         )
 
                         # 刷新工具缓存，确保MCP接入点工具被包含在函数列表中
@@ -185,23 +185,23 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                             mcp_client.conn.func_handler.current_support_functions()
 
                         logger.bind(tag=TAG).info(
-                            f"MCP接入点工具获取完成，共 {len(mcp_client.tools)} 个工具"
+                            f"MCP endpoint tools fetched: {len(mcp_client.tools)} total"
                         )
                 else:
                     logger.bind(tag=TAG).warning(
-                        "MCP接入点工具列表响应结果为空或格式错误"
+                        "MCP endpoint tool list empty or malformed"
                     )
                 return
 
         # Handle method calls (requests from the endpoint)
         elif "method" in payload:
             method = payload["method"]
-            logger.bind(tag=TAG).info(f"收到MCP接入点请求: {method}")
+            logger.bind(tag=TAG).info(f"MCP endpoint request: {method}")
 
         elif "error" in payload:
             error_data = payload["error"]
             error_msg = error_data.get("message", "未知错误")
-            logger.bind(tag=TAG).error(f"收到MCP接入点错误响应: {error_msg}")
+            logger.bind(tag=TAG).error(f"MCP endpoint error response: {error_msg}")
 
             # 安全地获取消息ID，如果为None则使用0
             msg_id_raw = payload.get("id")
@@ -213,12 +213,12 @@ async def handle_mcp_endpoint_message(mcp_client: MCPEndpointClient, message: st
                 )
 
     except json.JSONDecodeError as e:
-        logger.bind(tag=TAG).error(f"MCP接入点消息JSON解析失败: {e}")
+        logger.bind(tag=TAG).error(f"MCP endpoint message JSON parse failed: {e}")
     except Exception as e:
-        logger.bind(tag=TAG).error(f"处理MCP接入点消息时出错: {e}")
+        logger.bind(tag=TAG).error(f"Error handling MCP endpoint message: {e}")
         import traceback
 
-        logger.bind(tag=TAG).error(f"错误详情: {traceback.format_exc()}")
+        logger.bind(tag=TAG).error(f"Error details: {traceback.format_exc()}")
 
 
 async def send_mcp_endpoint_initialize(mcp_client: MCPEndpointClient):
@@ -240,7 +240,7 @@ async def send_mcp_endpoint_initialize(mcp_client: MCPEndpointClient):
         },
     }
     message = json.dumps(payload)
-    logger.bind(tag=TAG).info("发送MCP接入点初始化消息")
+    logger.bind(tag=TAG).info("Sending MCP endpoint init message")
     await mcp_client.send_message(message)
 
 
@@ -252,7 +252,7 @@ async def send_mcp_endpoint_notification(mcp_client: MCPEndpointClient, method: 
         "params": {},
     }
     message = json.dumps(payload)
-    logger.bind(tag=TAG).debug(f"发送MCP接入点通知: {method}")
+    logger.bind(tag=TAG).debug(f"Sending MCP endpoint notification: {method}")
     await mcp_client.send_message(message)
 
 
@@ -264,7 +264,7 @@ async def send_mcp_endpoint_tools_list(mcp_client: MCPEndpointClient):
         "method": "tools/list",
     }
     message = json.dumps(payload)
-    logger.bind(tag=TAG).debug("发送MCP接入点工具列表请求")
+    logger.bind(tag=TAG).debug("Requesting MCP endpoint tool list")
     await mcp_client.send_message(message)
 
 
@@ -279,7 +279,7 @@ async def send_mcp_endpoint_tools_list_continue(
         "params": {"cursor": cursor},
     }
     message = json.dumps(payload)
-    logger.bind(tag=TAG).info(f"发送带cursor的MCP接入点工具列表请求: {cursor}")
+    logger.bind(tag=TAG).info(f"Requesting MCP endpoint tool list with cursor: {cursor}")
     await mcp_client.send_message(message)
 
 
@@ -332,7 +332,7 @@ async def call_mcp_endpoint_tool(
                             raise ValueError(f"参数JSON解析失败: {args}")
                     except Exception as e:
                         logger.bind(tag=TAG).error(
-                            f"参数JSON解析失败: {str(e)}, 原始参数: {args}"
+                            f"Args JSON parse failed: {str(e)}, raw args: {args}"
                         )
                         raise ValueError(f"参数JSON解析失败: {str(e)}")
         elif isinstance(args, dict):
@@ -359,7 +359,7 @@ async def call_mcp_endpoint_tool(
 
     message = json.dumps(payload)
     logger.bind(tag=TAG).info(
-        f"发送MCP接入点工具调用请求: {actual_name}，参数: {json.dumps(arguments, ensure_ascii=False)}"
+        f"Calling MCP endpoint tool: {actual_name}, args: {json.dumps(arguments, ensure_ascii=False)}"
     )
     await mcp_client.send_message(message)
 
@@ -367,7 +367,7 @@ async def call_mcp_endpoint_tool(
         # Wait for response or timeout
         raw_result = await asyncio.wait_for(result_future, timeout=timeout)
         logger.bind(tag=TAG).info(
-            f"MCP接入点工具调用 {actual_name} 成功，原始结果: {raw_result}"
+            f"MCP endpoint tool {actual_name} succeeded, raw result: {raw_result}"
         )
 
         if isinstance(raw_result, dict):
