@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f .env ] || { echo "deploy/.env is missing: cp .env.example .env and fill it in"; exit 1; }
-set -a; . ./.env; set +a
+set -a; . <(tr -d '\r' < .env); set +a  # tolerate CRLF line endings from Windows editors
 [ "${MYSQL_ROOT_PASSWORD:-}" ] && [ "$MYSQL_ROOT_PASSWORD" != "change-me-to-a-long-random-string" ] \
   || { echo "Set MYSQL_ROOT_PASSWORD in deploy/.env"; exit 1; }
 
@@ -37,7 +37,7 @@ model_set() {   # model_set <model id> <json key> <value>
 mkdir -p server-data music
 
 if [ "${1:-}" != "--no-build" ]; then
-  echo "==> Building images (first time: ~10 min, mostly npm and image pulls)"
+  echo "==> Building images (first time: ~15-25 min, mostly pip, npm and image pulls)"
   dc build
 fi
 

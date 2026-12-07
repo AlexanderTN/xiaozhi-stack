@@ -49,7 +49,7 @@ Edit `deploy/.env`: set `MYSQL_ROOT_PASSWORD`, and the keys `GROQ_API_KEY`, `LLM
 ./scripts/setup.sh
 ```
 
-First run builds 3 images (~10 min). When it ends it prints the addresses. Then:
+First run builds 3 images (~15–25 min: the server image installs the Python deps, torch included, ~3 GB). When it ends it prints the addresses. Then:
 
 1. Open `http://localhost:8002`, **register** — the first account becomes admin
    (public registration is otherwise off).
@@ -120,6 +120,7 @@ on the VM run `deploy/scripts/export-db-seed.sh /home/ubuntu/xiaozhi-server/.env
 still finds a credential-looking value.
 
 Updating to a newer upstream: `git fetch upstream && git rebase upstream/main`, then bump
-the two base-image digests in `deploy/docker/` to the matching upstream release.
+the web base-image digest in `deploy/docker/Dockerfile-web` to the matching upstream release.
+The server image installs `main/xiaozhi-server/requirements.txt` itself, so it follows the rebase.
 A new upstream manager-api may add Liquibase migrations — they run on top of the seed
 automatically.

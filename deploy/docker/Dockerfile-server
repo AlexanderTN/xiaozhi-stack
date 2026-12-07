@@ -1,8 +1,31 @@
-# xiaozhi-server = upstream server-base image (Python 3.10 + all pip deps, linux/amd64 + arm64)
-# pinned to the digest the VM runs, plus the code in main/xiaozhi-server of this repo.
-# To rebuild the base itself instead, use Dockerfile-server-base at the repo root.
-FROM ghcr.io/xinnan-tech/xiaozhi-esp32-server@sha256:aebc276129fc0f91712be2f02a44c80ebc488451864fbae159e8419ec7416efa
+# xiaozhi-server = Python 3.10 + the pip deps of main/xiaozhi-server/requirements.txt,
+# plus the code in main/xiaozhi-server of this repo. Built locally (same steps as
+# Dockerfile-server-base at the repo root) instead of FROM upstream's server-base image:
+# upstream retags server-base on every dependency bump and old digests disappear from
+# ghcr.io, and a newer base can carry major-version deps (mcp 2.x, mem0ai 2.x) this code
+# was not written for. The pip layer is cached; only requirements.txt changes rebuild it.
+FROM python:3.10-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libopus0 ffmpeg locales && \
+    sed -i '/zh_CN.UTF-8/s/^# //g' /etc/locale.gen && \
+    locale-gen && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN pip config set global.timeout 120 && \
+    pip config set install.retries 5
+
+ENV LANG=zh_CN.UTF-8 \
+    LC_ALL=zh_CN.UTF-8 \
+    LANGUAGE=zh_CN:zh \
+    PYTHONIOENCODING=utf-8
 
 WORKDIR /opt/xiaozhi-esp32-server
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt --default-timeout=120 --retries 5
+
 COPY . .
 CMD ["python", "app.py"]
