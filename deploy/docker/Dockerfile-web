@@ -1,0 +1,13 @@
+# Console image = upstream web image (manager-api jar + nginx, web_latest of 2026-10-15,
+# pinned by digest, linux/amd64 + arm64) with the frontend rebuilt from main/manager-web
+# of this repo (English UI). manager-api (Java) is unchanged from upstream.
+FROM node:18 AS web-builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN rm -rf node_modules/.cache && npm run build
+
+FROM ghcr.io/xinnan-tech/xiaozhi-esp32-server@sha256:03c06db74408fdc216fdec42e6c97ac10412d160fdf4d138965362243c0184f1
+RUN rm -rf /usr/share/nginx/html/*
+COPY --from=web-builder /app/dist /usr/share/nginx/html

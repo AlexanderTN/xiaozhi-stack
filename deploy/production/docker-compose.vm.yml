@@ -1,0 +1,95 @@
+# Full mode: server + web console/API + MySQL + Redis.
+# Simple-mode file is in backups/. Ports are loopback-only; Caddy (sky-rooms) reaches
+# the containers over the sky-rooms_default network.
+services:
+  xiaozhi-esp32-server:
+    image: local/xiaozhi-esp32-server:server
+    container_name: xiaozhi-esp32-server
+    restart: always
+    depends_on:
+      - xiaozhi-esp32-server-web
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:8000:8000"   # WebSocket
+      - "127.0.0.1:8003:8003"   # vision HTTP
+    volumes:
+      - ./data:/opt/xiaozhi-esp32-server/data
+      - ./models/SenseVoiceSmall/model.pt:/opt/xiaozhi-esp32-server/models/SenseVoiceSmall/model.pt
+      - ./music:/opt/xiaozhi-esp32-server/music
+    networks: [default, sky-rooms]
+
+  xiaozhi-esp32-server-web:
+    # upstream web_latest (2026-10-15) + patches/web-i18n-en.patch, built with Dockerfile-web-i18n
+    image: local/xiaozhi-esp32-server:web-i18n
+    container_name: xiaozhi-esp32-server-web
+    restart: always
+    depends_on:
+      xiaozhi-esp32-server-db:
+        condition: service_healthy
+      xiaozhi-esp32-server-redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8002:8002"   # console + manager-api (OTA lives here in full mode)
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - SPRING_DATASOURCE_DRUID_URL=jdbc:mysql://xiaozhi-esp32-server-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
+      - SPRING_DATASOURCE_DRUID_USERNAME=root
+      - SPRING_DATASOURCE_DRUID_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=xiaozhi-esp32-server-redis
+      - SPRING_DATA_REDIS_PASSWORD=
+      - SPRING_DATA_REDIS_PORT=6379
+    volumes:
+      - ./uploadfile:/uploadfile
+    networks: [default, sky-rooms]
+
+  xiaozhi-esp32-server-db:
+    image: mysql:8.4
+    container_name: xiaozhi-esp32-server-db
+    restart: always
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 45s
+      interval: 10s
+      retries: 10
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=xiaozhi_esp32_server
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+
+  xiaozhi-esp32-server-redis:
+    image: redis:8.0
+    container_name: xiaozhi-esp32-server-redis
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # MCP access point (xinnan-tech/mcp-endpoint-server @0f9302f, built locally from
+  # /home/ubuntu/mcp-endpoint-server). Relays external MCP tool servers to agents.
+  # Public via Caddy: https://xiaozhi.pinkgarden.dev/mcp_endpoint/*  (key in ./mcp-endpoint/data)
+  mcp-endpoint-server:
+    image: local/mcp-endpoint-server:latest
+    container_name: mcp-endpoint-server
+    restart: always
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:8004:8004"
+    volumes:
+      - ./mcp-endpoint/data:/app/data
+    networks: [default, sky-rooms]
+
+networks:
+  sky-rooms:
+    name: sky-rooms_default
+    external: true

@@ -1,0 +1,95 @@
+# Local / self-hosted xiaozhi stack (full mode) — same code and configuration as
+# console.pinkgarden.dev, built from this repository.
+#
+#   cp .env.example .env   # fill in keys
+#   ./scripts/setup.sh     # builds, starts, wires keys/URLs, prints the addresses
+#
+# Ports are published on all interfaces so a robot on the same Wi-Fi can reach the machine.
+name: xiaozhi
+
+services:
+  xiaozhi-esp32-server:                 # device WebSocket (8000) + vision/HTTP (8003)
+    build:
+      context: ../main/xiaozhi-server
+      dockerfile: ../../deploy/docker/Dockerfile-server
+    image: xiaozhi-stack/server:local
+    restart: unless-stopped
+    depends_on: [xiaozhi-esp32-server-web]
+    security_opt: [seccomp:unconfined]
+    environment:
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "${BIND_ADDR:-0.0.0.0}:8000:8000"
+      - "${BIND_ADDR:-0.0.0.0}:8003:8003"
+    volumes:
+      - ./server-data:/opt/xiaozhi-esp32-server/data   # .config.yaml is written by setup.sh
+      - ./music:/opt/xiaozhi-esp32-server/music
+
+  xiaozhi-esp32-server-web:             # console (manager-web) + manager-api + OTA (8002)
+    build:
+      context: ../main/manager-web
+      dockerfile: ../../deploy/docker/Dockerfile-web
+    image: xiaozhi-stack/web:local
+    restart: unless-stopped
+    depends_on:
+      xiaozhi-esp32-server-db:
+        condition: service_healthy
+      xiaozhi-esp32-server-redis:
+        condition: service_healthy
+    ports:
+      - "${BIND_ADDR:-0.0.0.0}:8002:8002"
+    environment:
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+      - SPRING_DATASOURCE_DRUID_URL=jdbc:mysql://xiaozhi-esp32-server-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
+      - SPRING_DATASOURCE_DRUID_USERNAME=root
+      - SPRING_DATASOURCE_DRUID_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=xiaozhi-esp32-server-redis
+      - SPRING_DATA_REDIS_PASSWORD=
+      - SPRING_DATA_REDIS_PORT=6379
+    volumes:
+      - uploadfile:/uploadfile
+
+  xiaozhi-esp32-server-db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 45s
+      interval: 10s
+      retries: 10
+    environment:
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=xiaozhi_esp32_server
+    volumes:
+      - mysql:/var/lib/mysql
+      # Runs ONLY when the mysql volume is empty: schema + scrubbed console configuration
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  xiaozhi-esp32-server-redis:
+    image: redis:8.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  mcp-endpoint-server:                  # MCP access point (8004); key auto-generated in the volume
+    build:
+      context: https://github.com/xinnan-tech/mcp-endpoint-server.git#0f9302f327100fb976c7bdea6e4ebbb8ebdb5787
+    image: xiaozhi-stack/mcp-endpoint:0f9302f
+    restart: unless-stopped
+    security_opt: [seccomp:unconfined]
+    environment:
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "${BIND_ADDR:-0.0.0.0}:8004:8004"
+    volumes:
+      - mcp-endpoint-data:/app/data
+
+volumes:
+  mysql:
+  uploadfile:
+  mcp-endpoint-data:

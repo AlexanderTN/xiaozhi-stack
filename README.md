@@ -1,3 +1,6 @@
+> **This fork** (pinkgarden): English console, Claude LLM, Azure TTS, Vietnamese robot persona and a
+> one-command local stack. **Start here: [deploy/README.md](deploy/README.md).**
+
 [![Banners](docs/images/banner1.png)](https://github.com/xinnan-tech/xiaozhi-esp32-server)
 
 <h1 align="center">小智后端服务xiaozhi-esp32-server</h1>

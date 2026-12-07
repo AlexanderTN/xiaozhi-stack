@@ -1,0 +1,11 @@
+# Upstream web image (API + nginx) with the frontend rebuilt from src/ with patches/web-i18n-en.patch.
+FROM node:18 AS web-builder
+WORKDIR /app
+COPY main/manager-web/package*.json ./
+RUN npm install
+COPY main/manager-web .
+RUN npm run build
+
+FROM local/xiaozhi-esp32-server:web-upstream-20261015
+RUN rm -rf /usr/share/nginx/html/*
+COPY --from=web-builder /app/dist /usr/share/nginx/html

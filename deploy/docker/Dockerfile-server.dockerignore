@@ -1,0 +1,5 @@
+**/__pycache__
+data
+tmp
+models/SenseVoiceSmall/model.pt
+.git

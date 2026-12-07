@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiến trúc Xiaozhi</title>
+<meta name="description" content="Luồng dữ liệu robot ↔ server, ESP32-S3 cho người mới, và kiến trúc xiaozhi-esp32-server trên Oracle.">
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--fg:#1f2328;--muted:#5d646d;--line:#e3e3df;--accent:#2563eb;--accent-soft:#e8efff;--code-bg:#f1f1ee;--warn:#b45309;--ok:#15803d;
+  --d-dev:#fde7d3;--d-dev-s:#c2610c;--d-edge:#e0ecff;--d-edge-s:#2563eb;--d-core:#dcf5e6;--d-core-s:#15803d;--d-data:#efe6ff;--d-data-s:#7c3aed;--d-cloud:#f4f4f1;--d-cloud-s:#8a8f96}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181c;--panel:#1d2026;--fg:#e6e8eb;--muted:#9aa2ad;--line:#2d3139;--accent:#7aa7ff;--accent-soft:#1f2a44;--code-bg:#24272e;--warn:#f0a050;--ok:#5fd08a;
+  --d-dev:#3a2a1c;--d-dev-s:#f0a050;--d-edge:#1d2a44;--d-edge-s:#7aa7ff;--d-core:#1a3326;--d-core-s:#5fd08a;--d-data:#2b2240;--d-data-s:#b794ff;--d-cloud:#24272e;--d-cloud-s:#8a929d}}
+:root[data-theme="dark"]{--bg:#16181c;--panel:#1d2026;--fg:#e6e8eb;--muted:#9aa2ad;--line:#2d3139;--accent:#7aa7ff;--accent-soft:#1f2a44;--code-bg:#24272e;--warn:#f0a050;--ok:#5fd08a;
+  --d-dev:#3a2a1c;--d-dev-s:#f0a050;--d-edge:#1d2a44;--d-edge-s:#7aa7ff;--d-core:#1a3326;--d-core-s:#5fd08a;--d-data:#2b2240;--d-data-s:#b794ff;--d-cloud:#24272e;--d-cloud-s:#8a929d}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:15.5px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1320px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px 28px 24px;border-right:1px solid var(--line)}
+nav.toc .brand{font-weight:700;font-size:15px;margin-bottom:4px}
+nav.toc .sub{color:var(--muted);font-size:12.5px;margin-bottom:18px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;font-size:13.5px;padding:5px 10px;border-radius:6px;line-height:1.35}
+nav.toc a.part{color:var(--fg);font-weight:700;margin-top:14px;font-size:13.5px}
+nav.toc a:not(.part){padding-left:18px;font-size:13px}
+nav.toc a:hover{color:var(--fg);background:var(--code-bg)}
+nav.toc a.active{color:var(--accent);background:var(--accent-soft);font-weight:600}
+main{padding:36px 48px 80px;min-width:0}
+h1{font-size:30px;line-height:1.25;margin:0 0 12px;letter-spacing:-.01em}
+h2{font-size:25px;margin:64px 0 16px;padding:14px 0 0;border-top:3px solid var(--accent);letter-spacing:-.005em}
+h3{font-size:18.5px;margin:38px 0 10px}
+h4{color:var(--muted)}
+h4{font-size:15.5px;margin:22px 0 8px}
+p,ul,ol{margin:10px 0}
+ul,ol{padding-left:24px}
+li{margin:3px 0}
+li>ul,li>ol{margin:4px 0}
+a{color:var(--accent)}
+hr{display:none}
+blockquote{margin:14px 0;padding:12px 16px;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;color:var(--fg)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre.code code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+pre.diagram{font-size:11.5px;line-height:1.35}
+.tw{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--code-bg);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+figure{margin:16px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:8px}
+details{margin:10px 0}
+summary{cursor:pointer;color:var(--muted);font-size:13.5px}
+.theme-btn{position:fixed;top:12px;right:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--fg)}
+svg .m{fill:var(--muted)}
+@media (max-width:900px){.layout{display:block}nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:20px 16px}main{padding:24px 16px 60px}h1{font-size:25px}}
+@media print{nav.toc,.theme-btn{display:none}.layout{display:block}main{padding:0}}
+</style>
+</head>
+<body>
+<button class="theme-btn" type="button" aria-label="Đổi giao diện sáng/tối">◐</button>
+<div class="layout">
+<nav class="toc" aria-label="Mục lục">
+<div class="brand">Xiaozhi · Pinkgarden</div>
+<div class="sub">Tài liệu kỹ thuật cho người mới · 05/12/2026</div>
+<a class="part" href="#phần-1--tổng-quan-luồng-dữ-liệu">Phần 1 · Tổng quan luồng dữ liệu</a>
+<a href="#11-bức-tranh-lớn-trong-một-phút">1.1 Bức tranh lớn trong một phút</a>
+<a href="#12-sơ-đồ-tổng-thể">1.2 Sơ đồ tổng thể</a>
+<a href="#13-ai-làm-việc-gì">1.3 Ai làm việc gì</a>
+<a href="#14-từ-lúc-cắm-điện-đến-lúc-sẵn-sàng-tóm-tắt">1.4 Từ lúc cắm điện đến lúc sẵn sàng (tóm tắt)</a>
+<a href="#15-hành-trình-của-một-câu-nói-từng-bước">1.5 Hành trình của một câu nói: từng bước</a>
+<a href="#16-bảng-dữ-liệu-đi-qua-mạng">1.6 Bảng dữ liệu đi qua mạng</a>
+<a href="#17-ví-dụ-thật-lấy-từ-log-server">1.7 Ví dụ thật lấy từ log server</a>
+<a href="#18-khi-llm-gọi-công-cụ-ví-dụ-tăng-âm-lượng-lên-80">1.8 Khi LLM gọi công cụ: ví dụ "tăng âm lượng lên 80"</a>
+<a href="#19-thời-gian-của-một-lượt-trả-lời">1.9 Thời gian của một lượt trả lời</a>
+<a href="#110-quyền-riêng-tư-dữ-liệu-nào-không-bị-gửi-đi">1.10 Quyền riêng tư: dữ liệu nào <strong>không</strong> bị gửi đi</a>
+<a class="part" href="#phần-2--esp32-s3-cho-người-mới">Phần 2 · ESP32-S3 cho người mới</a>
+<a href="#21-vi-điều-khiển-là-gì">2.1 Vi điều khiển là gì?</a>
+<a href="#22-thông-số-và-ý-nghĩa">2.2 Thông số và ý nghĩa</a>
+<a href="#23-esp32-s3-làm-được-gì-và-không-làm-được-gì">2.3 ESP32-S3 làm được gì và không làm được gì</a>
+<a href="#24-bên-trong-một-robot-xiaozhi-điển-hình">2.4 Bên trong một robot Xiaozhi điển hình</a>
+<a href="#25-firmware-xiaozhi-mã-nguồn-ngôn-ngữ-cấu-trúc">2.5 Firmware Xiaozhi: mã nguồn, ngôn ngữ, cấu trúc</a>
+<a href="#26-bộ-nhớ-flash-được-chia-thế-nào-bảng-phân-vùng">2.6 Bộ nhớ flash được chia thế nào (bảng phân vùng)</a>
+<a href="#27-quá-trình-khởi-động-boot-từng-bước">2.7 Quá trình khởi động (boot) từng bước</a>
+<a href="#28-nạp-code-flash-firmware-3-cách">2.8 Nạp code (flash firmware): 3 cách</a>
+<a href="#29-lần-đầu-dùng-cài-wi-fi-và-kích-hoạt">2.9 Lần đầu dùng: cài Wi-Fi và kích hoạt</a>
+<a href="#210-bên-trong-firmware-khi-đang-chạy">2.10 Bên trong firmware khi đang chạy</a>
+<a href="#211-âm-thanh-trên-robot-từ-sóng-âm-đến-gói-opus">2.11 Âm thanh trên robot: từ sóng âm đến gói Opus</a>
+<a href="#212-robot-là-một-mcp-server">2.12 Robot là một "MCP server"</a>
+<a href="#213-có-thể-tùy-biến-gì-trên-robot">2.13 Có thể tùy biến gì trên robot</a>
+<a class="part" href="#phần-3--server-xiaozhi-trên-oracle">Phần 3 · Server Xiaozhi trên Oracle</a>
+<a href="#31-dự-án-mã-nguồn-mở-xiaozhi-esp32-server">3.1 Dự án mã nguồn mở xiaozhi-esp32-server</a>
+<a href="#32-hai-chế-độ-triển-khai-simple-và-full">3.2 Hai chế độ triển khai: simple và full</a>
+<a href="#33-hạ-tầng-vm-oracle">3.3 Hạ tầng VM Oracle</a>
+<a href="#34-mạng-tên-miền-caddy">3.4 Mạng, tên miền, Caddy</a>
+<a href="#35-các-container">3.5 Các container</a>
+<a href="#36-bên-trong-xiaozhi-server-các-file-quan-trọng">3.6 Bên trong xiaozhi-server: các file quan trọng</a>
+<a href="#37-kiến-trúc-provider-thay-ai-như-thay-pin">3.7 Kiến trúc "provider": thay AI như thay pin</a>
+<a href="#38-cấu-hình-đi-từ-console-đến-server">3.8 Cấu hình đi từ console đến server</a>
+<a href="#39-các-module-ai-đang-dùng">3.9 Các module AI đang dùng</a>
+<a href="#310-công-cụ-mcp-của-robot-và-plugin-của-server">3.10 Công cụ: MCP của robot và plugin của server</a>
+<a href="#311-cơ-sở-dữ-liệu-mysql">3.11 Cơ sở dữ liệu MySQL</a>
+<a href="#312-tùy-biến-được-gì-3-cấp-độ">3.12 Tùy biến được gì: 3 cấp độ</a>
+<a href="#313-các-tùy-biến-đã-làm-patches">3.13 Các tùy biến đã làm (patches)</a>
+<a href="#314-nâng-cấp-lên-bản-mới-của-dự-án-gốc">3.14 Nâng cấp lên bản mới của dự án gốc</a>
+<a href="#315-image-docker-và-rollback">3.15 Image Docker và rollback</a>
+<a href="#316-sao-lưu">3.16 Sao lưu</a>
+<a href="#317-sổ-tay-vận-hành">3.17 Sổ tay vận hành</a>
+<a href="#318-bảo-mật">3.18 Bảo mật</a>
+<a href="#319-vấn-đề-đã-biết-và-việc-còn-mở">3.19 Vấn đề đã biết và việc còn mở</a>
+<a class="part" href="#phụ-lục--thuật-ngữ">Phụ lục · Thuật ngữ</a>
+</nav>
+<main>
+<h1 id="robot-xiaozhi-và-server-pinkgarden-tài-liệu-kỹ-thuật-cho-người-mới">Robot Xiaozhi và server Pinkgarden: tài liệu kỹ thuật cho người mới</h1>
+<blockquote>Tài liệu giải thích toàn bộ hệ thống robot Xiaozhi, từ con chip ESP32-S3 trong robot đến server chạy trên Oracle Cloud. Số liệu được lấy từ hệ thống thật ngày <strong>05/12/2026</strong>: log, cơ sở dữ liệu, cấu hình. Tài liệu <strong>không</strong> chứa API key, mật khẩu hay token. Chỉ ghi nơi chúng được lưu.</blockquote>
+<p><strong>Cách đọc tài liệu:</strong></p>
+<div class="tw"><table><thead><tr><th>Phần</th><th>Dành cho ai</th><th>Trả lời câu hỏi</th></tr></thead><tbody>
+<tr><td><a href="#phần-1--tổng-quan-luồng-dữ-liệu">Phần 1 · Tổng quan luồng dữ liệu</a></td><td>Mọi người, đọc trước</td><td>Khi tôi nói với robot, chuyện gì xảy ra? Dữ liệu gì được gửi đi đâu?</td></tr>
+<tr><td><a href="#phần-2--esp32-s3-cho-người-mới">Phần 2 · ESP32-S3 cho người mới</a></td><td>Ai muốn hiểu phần cứng và firmware</td><td>Con chip làm được gì? Nạp code thế nào? Khởi động ra sao?</td></tr>
+<tr><td><a href="#phần-3--server-xiaozhi-trên-oracle">Phần 3 · Server Xiaozhi trên Oracle</a></td><td>Ai vận hành hoặc tùy biến server</td><td>Mã nguồn lấy ở đâu? Gồm những gì? Sửa được gì?</td></tr>
+<tr><td><a href="#phụ-lục--thuật-ngữ">Phụ lục · Thuật ngữ</a></td><td>Tra cứu</td><td>Nghĩa của các từ viết tắt</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="phần-1--tổng-quan-luồng-dữ-liệu">Phần 1 · Tổng quan luồng dữ liệu</h2>
+<h3 id="11-bức-tranh-lớn-trong-một-phút">1.1 Bức tranh lớn trong một phút</h3>
+<p>Hãy hình dung robot Xiaozhi như một <strong>chiếc điện thoại chỉ biết gọi đến đúng một tổng đài</strong>:</p>
+<ul><li>
+<strong>Robot</strong> (chip ESP32-S3) là cái điện thoại. Nó có micro, loa và màn hình nhỏ. Nó <strong>không hiểu</strong> bạn nói gì. Nó chỉ thu âm, nén lại, gửi đi, rồi phát lại âm thanh nhận về.
+</li><li>
+<strong>Server Xiaozhi trên Oracle</strong> là tổng đài viên. Nó nhận âm thanh, nhờ các dịch vụ AI chuyển giọng nói thành chữ, nghĩ câu trả lời và đọc thành tiếng, rồi gửi âm thanh về robot.
+</li><li>
+<strong>Các dịch vụ AI trên mạng</strong> (Groq, Microsoft, Google…) là các chuyên gia mà tổng đài viên gọi hỏi:
+<ul><li>
+một người <strong>nghe chép</strong> (ASR);
+</li><li>
+một người <strong>trả lời</strong> (LLM);
+</li><li>
+một người <strong>đọc to</strong> (TTS).
+</li></ul>
+</li></ul>
+<p>Vì sao chia như vậy? Chip ESP32-S3 chỉ có khoảng <strong>0,5 MB RAM</strong> cộng 8 MB PSRAM. Một mô hình AI như GPT cần hàng chục đến hàng trăm <strong>GB</strong>. Robot không thể tự "nghĩ", nên phải nhờ server.</p>
+<h3 id="12-sơ-đồ-tổng-thể">1.2 Sơ đồ tổng thể</h3>
+<figure>
+<svg viewBox="0 0 980 560" role="img" aria-label="Sơ đồ kiến trúc: robot và trình duyệt đi qua Caddy tới server Python và console; server gọi các dịch vụ AI trên đám mây">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+<style>.ln{stroke:var(--muted);stroke-width:1.6;fill:none}.lb{font-size:11.5px}.t{font-size:14px;font-weight:600}.s{font-size:12px}</style>
+<!-- clients -->
+<rect x="20" y="70" width="170" height="110" rx="12" fill="var(--d-dev)" stroke="var(--d-dev-s)"/>
+<text x="105" y="100" text-anchor="middle" class="t">Robot ESP32-S3</text>
+<text x="105" y="122" text-anchor="middle" class="s m">fw 2.4.2.1</text>
+<text x="105" y="140" text-anchor="middle" class="s m">mic · loa · màn hình</text>
+<text x="105" y="158" text-anchor="middle" class="s m">MCP server (16 tool)</text>
+<rect x="20" y="300" width="170" height="70" rx="12" fill="var(--d-dev)" stroke="var(--d-dev-s)"/>
+<text x="105" y="330" text-anchor="middle" class="t">Trình duyệt</text>
+<text x="105" y="350" text-anchor="middle" class="s m">console.pinkgarden.dev</text>
+<!-- VM -->
+<rect x="230" y="20" width="560" height="400" rx="14" fill="none" stroke="var(--line)" stroke-dasharray="6 5"/>
+<text x="246" y="42" class="s m">VM Oracle ARM64 · Docker</text>
+<rect x="250" y="60" width="130" height="320" rx="12" fill="var(--d-edge)" stroke="var(--d-edge-s)"/>
+<text x="315" y="200" text-anchor="middle" class="t">Caddy</text>
+<text x="315" y="220" text-anchor="middle" class="s m">:80 / :443</text>
+<text x="315" y="238" text-anchor="middle" class="s m">TLS · proxy</text>
+<rect x="440" y="60" width="330" height="120" rx="12" fill="var(--d-core)" stroke="var(--d-core-s)"/>
+<text x="605" y="88" text-anchor="middle" class="t">xiaozhi-esp32-server (Python)</text>
+<text x="605" y="110" text-anchor="middle" class="s m">:8000 WebSocket · :8003 HTTP</text>
+<text x="605" y="130" text-anchor="middle" class="s m">VAD → ASR → LLM → tool → TTS</text>
+<text x="605" y="150" text-anchor="middle" class="s m">Opus in 16 kHz / out 24 kHz</text>
+<rect x="440" y="230" width="330" height="80" rx="12" fill="var(--d-core)" stroke="var(--d-core-s)"/>
+<text x="605" y="258" text-anchor="middle" class="t">xiaozhi-esp32-server-web</text>
+<text x="605" y="280" text-anchor="middle" class="s m">:8002 · nginx + Vue + manager-api (Java)</text>
+<rect x="440" y="340" width="150" height="60" rx="10" fill="var(--d-data)" stroke="var(--d-data-s)"/>
+<text x="515" y="366" text-anchor="middle" class="t">MySQL 8.4</text>
+<text x="515" y="384" text-anchor="middle" class="s m">cấu hình · lịch sử</text>
+<rect x="620" y="340" width="150" height="60" rx="10" fill="var(--d-data)" stroke="var(--d-data-s)"/>
+<text x="695" y="366" text-anchor="middle" class="t">Redis 8.0</text>
+<text x="695" y="384" text-anchor="middle" class="s m">cache</text>
+<!-- cloud -->
+<rect x="230" y="450" width="730" height="92" rx="14" fill="var(--d-cloud)" stroke="var(--d-cloud-s)"/>
+<text x="246" y="474" class="s m">Dịch vụ đám mây (HTTPS)</text>
+<text x="250" y="500" class="s"><tspan font-weight="600">Groq</tspan> Whisper (ASR) · <tspan font-weight="600">Claude</tspan> Haiku 5.5 (LLM)</text>
+<text x="250" y="522" class="s"><tspan font-weight="600">Microsoft</tspan> Azure AI Speech, giọng HoaiMy (từ 05/12)</text>
+<text x="620" y="500" class="s"><tspan font-weight="600">Google</tspan> Gemini 3.5 flash-lite (SLM)</text>
+<text x="620" y="522" class="s"><tspan font-weight="600">Khác</tspan> QWeather · newsnow · Zhipu GLM-4V</text>
+<!-- edges -->
+<line class="ln" x1="190" y1="110" x2="248" y2="110" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<text x="196" y="102" class="lb m">WSS</text>
+<line class="ln" x1="190" y1="150" x2="248" y2="150" marker-end="url(#ar)"/>
+<text x="196" y="168" class="lb m">OTA</text>
+<line class="ln" x1="190" y1="335" x2="248" y2="335" marker-end="url(#ar)"/>
+<text x="196" y="328" class="lb m">HTTPS</text>
+<line class="ln" x1="380" y1="110" x2="438" y2="110" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<text x="386" y="102" class="lb m">/xiaozhi/v1</text>
+<path class="ln" d="M380 150 Q 410 150 410 255 L 438 262" marker-end="url(#ar)"/>
+<text x="386" y="168" class="lb m">/ota</text>
+<line class="ln" x1="380" y1="290" x2="438" y2="290" marker-end="url(#ar)"/>
+<text x="386" y="306" class="lb m">console</text>
+<line class="ln" x1="640" y1="180" x2="640" y2="228" marker-end="url(#ar)"/>
+<text x="648" y="210" class="lb m">config/agent-models</text>
+<line class="ln" x1="515" y1="310" x2="515" y2="338" marker-end="url(#ar)"/>
+<line class="ln" x1="695" y1="310" x2="695" y2="338" marker-end="url(#ar)"/>
+<path class="ln" d="M770 120 Q 880 120 880 448" marker-end="url(#ar)"/>
+<text x="822" y="300" class="lb m">API AI</text>
+</svg>
+<figcaption>Sơ đồ tổng thể. Mũi tên hai đầu là kết nối giữ mở hai chiều. Chỉ Caddy mở cổng ra Internet.</figcaption>
+</figure>
+<details><summary>Bản ASCII</summary><pre class="code diagram"><code>  NHÀ BẠN                         INTERNET                ORACLE CLOUD (VM ARM64)                          ĐÁM MÂY AI
+ ┌───────────────┐                                    ┌──────────────────────────────────────┐
+ │ Robot         │ ①HTTPS: &quot;tôi là ai, nối vào đâu?&quot; │  Caddy (cửa ngõ HTTPS, cổng 443)     │
+ │ ESP32-S3      │──────────────────────────────────▶│    │                                 │
+ │ mic·loa·màn   │ ②WSS: âm thanh Opus + lệnh JSON   │    ├─▶ xiaozhi-server (Python)  ─────┼──▶ Groq Whisper (nghe chép)
+ │               │◀═════════════════════════════════▶│    │     VAD·ASR·LLM·TTS·tool         │──▶ Claude Haiku (trả lời)
+ └──────┬────────┘                                    │    │        │ hỏi cấu hình            │──▶ Azure TTS (đọc to)
+        │ Wi-Fi                                       │    │        ▼                         │──▶ Gemini (tóm tắt nền)
+ ┌──────┴────────┐                                    │    └─▶ manager-api + console (Java)   │──▶ QWeather, tin tức…
+ │ Router nhà    │                                    │            │            │             │
+ └───────────────┘                                    │         MySQL        Redis            │
+ ┌───────────────┐ ③HTTPS: cấu hình robot             │      (lưu trữ)     (bộ đệm)           │
+ │ Trình duyệt   │──────────────────────────────────▶│                                       │
+ └───────────────┘                                    └──────────────────────────────────────┘</code></pre></details>
+<p>Robot có <strong>ba loại kết nối</strong>:</p>
+<ol><li>
+<strong>OTA</strong> (HTTPS): hỏi server một lần khi khởi động.
+</li><li>
+<strong>WebSocket</strong> (WSS): kết nối giữ mở suốt phiên trò chuyện, chở âm thanh hai chiều.
+</li><li>
+Bạn cấu hình robot qua <strong>console</strong> trên trình duyệt. Robot không nối trực tiếp với console.
+</li></ol>
+<h3 id="13-ai-làm-việc-gì">1.3 Ai làm việc gì</h3>
+<div class="tw"><table><thead><tr><th>Việc</th><th>Robot (ESP32-S3)</th><th>Server Oracle</th><th>Dịch vụ AI</th></tr></thead><tbody>
+<tr><td>Thu âm, phát âm thanh</td><td>✅</td><td></td><td></td></tr>
+<tr><td>Khử tiếng vọng, lọc ồn</td><td>✅</td><td></td><td></td></tr>
+<tr><td>Nghe <strong>từ đánh thức</strong></td><td>✅ (chạy ngay trên chip)</td><td></td><td></td></tr>
+<tr><td>Nén/giải nén âm thanh Opus</td><td>✅</td><td>✅</td><td></td></tr>
+<tr><td>Phát hiện người dùng đã nói xong (VAD)</td><td></td><td>✅ (Silero VAD)</td><td></td></tr>
+<tr><td>Giọng nói → chữ (ASR)</td><td></td><td>gửi đi</td><td>✅ Groq Whisper</td></tr>
+<tr><td>Hiểu và trả lời (LLM)</td><td></td><td>gửi đi</td><td>✅ Claude Haiku 5.5 (qua gateway vilao.ai)</td></tr>
+<tr><td>Chữ → giọng nói (TTS)</td><td></td><td>gửi đi</td><td>✅ Azure AI Speech (từ 05/12; trước đó là Edge TTS)</td></tr>
+<tr><td>Thực thi công cụ trên robot (âm lượng, báo thức, giá vàng…)</td><td>✅ (MCP server)</td><td>điều phối</td><td></td></tr>
+<tr><td>Thực thi công cụ trên server (thời tiết…)</td><td></td><td>✅</td><td>✅ QWeather</td></tr>
+<tr><td>Lưu lịch sử, cấu hình</td><td></td><td>✅ MySQL</td><td></td></tr>
+<tr><td>Hiện chữ và biểu cảm trên màn hình</td><td>✅</td><td>gửi lệnh</td><td></td></tr>
+</tbody></table></div>
+<h3 id="14-từ-lúc-cắm-điện-đến-lúc-sẵn-sàng-tóm-tắt">1.4 Từ lúc cắm điện đến lúc sẵn sàng (tóm tắt)</h3>
+<p>Chi tiết phần cứng ở <a href="#27-quá-trình-khởi-động-boot-từng-bước">Phần 2</a>. Ở đây chỉ là thứ tự các bước:</p>
+<div class="tw"><table><thead><tr><th>#</th><th>Bước</th><th>Ở đâu</th><th>Dữ liệu</th></tr></thead><tbody>
+<tr><td>1</td><td>Chip khởi động: ROM → bootloader → firmware</td><td>Robot</td><td>(không có mạng)</td></tr>
+<tr><td>2</td><td>Khởi tạo micro, loa, màn hình, đọc cài đặt Wi-Fi từ bộ nhớ NVS</td><td>Robot</td><td></td></tr>
+<tr><td>3</td><td>Kết nối Wi-Fi nhà bạn, lấy địa chỉ IP</td><td>Robot ↔ router</td><td>DHCP</td></tr>
+<tr><td>4</td><td><strong>Gọi OTA</strong>: <code>POST https://xiaozhi.pinkgarden.dev/xiaozhi/ota/</code></td><td>Robot → manager-api</td><td>JSON khoảng 1–2 KB: địa chỉ MAC, loại board, phiên bản firmware <code>2.4.2.1</code>, thông tin chip</td></tr>
+<tr><td>5</td><td>Server trả: địa chỉ WebSocket, token, giờ chuẩn, bản firmware mới (nếu có), mã kích hoạt (nếu robot chưa được đăng ký)</td><td>manager-api → Robot</td><td>JSON</td></tr>
+<tr><td>6</td><td>Robot vào <strong>trạng thái chờ</strong> (idle) và nghe từ đánh thức <strong>ngay trên chip</strong></td><td>Robot</td><td><strong>Không gửi gì lên mạng</strong></td></tr>
+</tbody></table></div>
+<p>Ở trạng thái chờ, robot <strong>không gửi âm thanh đi đâu cả</strong>. Âm thanh chỉ rời khỏi robot sau khi bạn nói đúng từ đánh thức hoặc bấm nút.</p>
+<h3 id="15-hành-trình-của-một-câu-nói-từng-bước">1.5 Hành trình của một câu nói: từng bước</h3>
+<p>Ví dụ: bạn nói <em>"Mấy giờ rồi?"</em>.</p>
+<h4 id="giai-đoạn-a-trên-robot">Giai đoạn A: trên robot</h4>
+<ol><li>
+<strong>Sóng âm → số.</strong> Micro biến dao động không khí thành tín hiệu điện. Bộ chuyển đổi ADC đo tín hiệu <strong>16.000 lần mỗi giây</strong> (16 kHz), mỗi lần là một số 16-bit. Kết quả là luồng <strong>PCM</strong> khoảng <strong>32 KB mỗi giây</strong>.
+</li><li>
+<strong>Làm sạch âm thanh.</strong> Bộ xử lý âm thanh AFE của Espressif chạy trên chip:
+<ul><li>
+<strong>khử tiếng vọng (AEC)</strong>: trừ đi tiếng chính robot đang phát ra loa;
+</li><li>
+<strong>lọc ồn (NS)</strong>.
+</li></ul>
+</li><li>
+<strong>Nghe từ đánh thức.</strong> Mô hình <strong>WakeNet</strong> chạy liên tục trên chip. Khi nhận ra từ đánh thức, robot bật đèn hoặc đổi màn hình sang "đang nghe".
+</li><li>
+<strong>Mở phiên</strong> (nếu chưa mở):
+<ul><li>
+kết nối <code>wss://xiaozhi.pinkgarden.dev/xiaozhi/v1/</code>;
+</li><li>
+gửi <code>hello</code>;
+</li><li>
+nhận lại <code>session_id</code>.
+</li></ul>
+</li><li>
+<strong>Báo bắt đầu nghe.</strong> Robot gửi JSON <code>{&quot;type&quot;:&quot;listen&quot;,&quot;state&quot;:&quot;start&quot;,&quot;mode&quot;:&quot;auto&quot;}</code>.
+</li><li>
+<strong>Nén Opus.</strong> Robot cắt âm thanh thành các khung <strong>60 ms</strong>, mỗi khung 960 mẫu. Codec <strong>Opus</strong> nén mỗi khung xuống chỉ vài chục đến khoảng trăm byte. Nhờ vậy dữ liệu giảm khoảng <strong>10–20 lần</strong> so với PCM.
+</li><li>
+<strong>Gửi liên tục.</strong> Mỗi khung là một <strong>message nhị phân</strong> WebSocket, tức khoảng <strong>16–17 gói mỗi giây</strong>, cỡ <strong>1–3 KB/s</strong>. Robot không tự biết bạn đã nói xong. Ở chế độ <code>auto</code>, nó cứ gửi cho đến khi server báo dừng.
+</li></ol>
+<h4 id="giai-đoạn-b-trên-server-oracle">Giai đoạn B: trên server Oracle</h4>
+<ol start="8"><li>
+<strong>Giải mã.</strong> Server nhận gói Opus và giải nén lại thành PCM 16 kHz.
+</li><li>
+<strong>VAD: phát hiện nói xong.</strong> Mô hình <strong>Silero VAD</strong> chấm từng đoạn nhỏ: "có tiếng người" hay "im lặng".
+<ul><li>
+Ngưỡng: <code>threshold = 0.5</code>.
+</li><li>
+Khi im lặng liên tục <strong>700 ms</strong> (<code>min_silence_duration_ms</code>), server coi như <strong>câu đã kết thúc</strong>.
+</li></ul>
+</li><li>
+<strong>ASR: giọng → chữ.</strong>
+<ul><li>
+Toàn bộ PCM của câu được ghi thành file <strong>WAV</strong> (ví dụ 3 giây ≈ 96 KB) trong <code>tmp/</code>.
+</li><li>
+File được gửi tới <strong>Groq Whisper</strong> (<code>whisper-large-v3-turbo</code>) kèm <code>language=vi</code>.
+</li><li>
+Groq trả về chữ: <code>&quot;Mấy giờ rồi?&quot;</code>. Mất khoảng <strong>0,35 giây</strong>.
+</li><li>
+<strong>Lọc câu ảo giác.</strong> Whisper đôi khi "nghe" tiếng ồn hoặc im lặng thành một câu cuối video YouTube, ví dụ <em>"Cảm ơn các bạn đã theo dõi và hẹn gặp lại"</em>. Server so chữ với danh sách trong <code>core/utils/asr_hallucination.py</code>. Nếu khớp thì <strong>bỏ qua</strong>: không gửi LLM, log ghi <code>Ignored ASR hallucination</code>, và robot tiếp tục nghe.
+</li><li>
+Server gửi chữ đó xuống robot: <code>{&quot;type&quot;:&quot;stt&quot;,&quot;text&quot;:&quot;Mấy giờ rồi?&quot;}</code>, để robot hiện lên màn hình.
+</li></ul>
+</li><li>
+<strong>LLM: nghĩ câu trả lời.</strong> Server gửi tới <strong>Claude Haiku 5.5</strong> qua gateway <code>api.vilao.ai</code> (kiểu OpenAI-compatible):
+<ul><li>
+<strong>system prompt</strong>: tính cách, ngôn ngữ, ngày giờ hiện tại, vị trí;
+</li><li>
+<strong>lịch sử</strong> của phiên;
+</li><li>
+<strong>danh sách công cụ</strong>: 16 tool của robot và các plugin của server;
+</li><li>
+câu hỏi của bạn.
+</li></ul>
+</li></ol>
+<p>LLM trả lời <strong>từng mẩu chữ</strong> (streaming). Mất khoảng <strong>0,4–1 giây</strong> đến mẩu đầu tiên. Nếu cần, LLM có thể <strong>gọi công cụ</strong> (xem mục 1.8).</p>
+<ol start="12"><li>
+<strong>Cắt câu.</strong> Có đủ một câu (gặp dấu <code>.</code>, <code>!</code>, <code>?</code>…) là server gửi đi đọc ngay, không chờ LLM viết hết đoạn.
+</li><li>
+<strong>TTS: chữ → giọng.</strong>
+<ul><li>
+Mỗi câu được gửi tới <strong>Azure AI Speech</strong> (region <code>eastus</code>), giọng <code>vi-VN-HoaiMyNeural</code>, và trả về file <strong>MP3</strong>. Mất khoảng <strong>0,8 giây</strong> mỗi câu.
+</li><li>
+Server chuyển MP3 → PCM 24 kHz → <strong>Opus</strong> khung 60 ms.
+</li></ul>
+</li></ol>
+<h4 id="giai-đoạn-c-quay-về-robot">Giai đoạn C: quay về robot</h4>
+<ol start="14"><li>
+<strong>Gửi âm thanh xuống.</strong> Server gửi theo thứ tự:
+<ul><li>
+<code>{&quot;type&quot;:&quot;tts&quot;,&quot;state&quot;:&quot;start&quot;}</code>;
+</li><li>
+<code>{&quot;type&quot;:&quot;tts&quot;,&quot;state&quot;:&quot;sentence_start&quot;,&quot;text&quot;:&quot;Bây giờ là 9 giờ tối.&quot;}</code>: robot hiện chữ;
+</li><li>
+<code>{&quot;type&quot;:&quot;llm&quot;,&quot;emotion&quot;:&quot;happy&quot;}</code>: robot đổi biểu cảm;
+</li><li>
+các gói Opus;
+</li><li>
+cuối cùng <code>{&quot;type&quot;:&quot;tts&quot;,&quot;state&quot;:&quot;stop&quot;}</code>.
+</li></ul>
+</li><li>
+<strong>Phát loa.</strong> Robot giải nén Opus → PCM → I2S → mạch khuếch đại → <strong>loa</strong>.
+</li><li>
+<strong>Nghe tiếp.</strong> Phát xong, robot tự gửi lại <code>listen start</code> để nghe câu kế tiếp (chế độ hội thoại liên tục).
+</li><li>
+<strong>Lưu lịch sử</strong> (chạy nền). Server gửi chữ và âm thanh của cả hai phía về manager-api để lưu vào MySQL. Bạn xem được trong console, mục <em>Chat history</em>.
+</li></ol>
+<h3 id="16-bảng-dữ-liệu-đi-qua-mạng">1.6 Bảng dữ liệu đi qua mạng</h3>
+<div class="tw"><table><thead><tr><th>Dữ liệu</th><th>Từ → Đến</th><th>Giao thức</th><th>Định dạng</th><th>Kích thước điển hình</th></tr></thead><tbody>
+<tr><td>Yêu cầu OTA</td><td>Robot → Oracle (manager-api)</td><td>HTTPS POST</td><td>JSON</td><td>khoảng 1–2 KB, chỉ khi khởi động</td></tr>
+<tr><td>Phản hồi OTA</td><td>Oracle → Robot</td><td>HTTPS</td><td>JSON: url WebSocket, token, giờ, firmware, mã kích hoạt</td><td>khoảng 1 KB</td></tr>
+<tr><td>File firmware mới</td><td>Oracle → Robot</td><td>HTTPS</td><td><code>.bin</code></td><td>vài MB, chỉ khi có bản mới</td></tr>
+<tr><td>Mở WebSocket</td><td>Robot → Oracle</td><td>WSS</td><td>Header: <code>Authorization: Bearer &lt;token&gt;</code>, <code>Device-Id: &lt;MAC&gt;</code>, <code>Client-Id</code>, <code>Protocol-Version: 1</code></td><td></td></tr>
+<tr><td><code>hello</code></td><td>2 chiều</td><td>WSS text</td><td>JSON</td><td>khoảng 200 B</td></tr>
+<tr><td>Danh sách tool MCP</td><td>Robot → Oracle</td><td>WSS text</td><td>JSON-RPC 2.0</td><td>khoảng 10 KB, một lần mỗi phiên</td></tr>
+<tr><td><strong>Giọng bạn nói</strong></td><td>Robot → Oracle</td><td>WSS binary</td><td><strong>Opus 16 kHz mono, khung 60 ms</strong></td><td>khoảng 1–3 KB/s</td></tr>
+<tr><td>Lệnh <code>listen</code> / <code>abort</code></td><td>Robot → Oracle</td><td>WSS text</td><td>JSON</td><td>khoảng 100 B</td></tr>
+<tr><td>Chữ nhận dạng (<code>stt</code>)</td><td>Oracle → Robot</td><td>WSS text</td><td>JSON</td><td>khoảng 100 B</td></tr>
+<tr><td>Biểu cảm (<code>llm</code>)</td><td>Oracle → Robot</td><td>WSS text</td><td>JSON</td><td>khoảng 50 B</td></tr>
+<tr><td><strong>Giọng robot trả lời</strong></td><td>Oracle → Robot</td><td>WSS binary</td><td><strong>Opus 24 kHz mono, khung 60 ms</strong></td><td>khoảng 2–4 KB/s</td></tr>
+<tr><td>Gọi tool trên robot</td><td>Oracle → Robot → Oracle</td><td>WSS text</td><td>JSON-RPC <code>tools/call</code></td><td>khoảng 200 B – 2 KB</td></tr>
+<tr><td>File WAV câu nói</td><td>Oracle → Groq</td><td>HTTPS multipart</td><td>WAV PCM 16 kHz 16-bit</td><td>khoảng 32 KB mỗi giây nói</td></tr>
+<tr><td>Prompt + lịch sử + tool</td><td>Oracle → Groq</td><td>HTTPS JSON (SSE stream)</td><td>Chat Completions</td><td>khoảng 10–30 KB mỗi lượt</td></tr>
+<tr><td>Một câu cần đọc</td><td>Oracle → Microsoft</td><td>HTTPS / WebSocket</td><td>SSML / văn bản</td><td>khoảng 0,1–1 KB</td></tr>
+<tr><td>Âm thanh đọc</td><td>Microsoft → Oracle</td><td></td><td>MP3 24 kHz</td><td>khoảng 6 KB mỗi giây nói</td></tr>
+</tbody></table></div>
+<p><strong>Robot không bao giờ nói chuyện trực tiếp với Groq, Microsoft hay Google.</strong> Mọi thứ đều đi qua server Oracle. Vì vậy các API key chỉ nằm trên server, không nằm trong robot.</p>
+<h3 id="17-ví-dụ-thật-lấy-từ-log-server">1.7 Ví dụ thật lấy từ log server</h3>
+<p>Trích log ngày 05/12/2026. Đã bỏ token và key, chú thích bằng tiếng Việt.</p>
+<pre class="code"><code>17:27:45  conn - Headers: {host: xiaozhi.pinkgarden.dev, device-id: 7c:4f:ad:ba:ee:64,
+          protocol-version: 1, authorization: Bearer ***}             ← robot mở WebSocket
+17:27:45  0.0526 s, async fetch of differentiated config succeeded     ← server lấy cấu hình agent từ manager-api (53 ms)
+17:27:45  Received hello: {&quot;type&quot;:&quot;hello&quot;,&quot;version&quot;:1,&quot;features&quot;:{&quot;mcp&quot;:true},
+          &quot;audio_params&quot;:{&quot;format&quot;:&quot;opus&quot;,&quot;sample_rate&quot;:16000,&quot;channels&quot;:1,&quot;frame_duration&quot;:60}}
+17:27:45  Received mcp: {&quot;serverInfo&quot;:{&quot;name&quot;:&quot;ostb-xiaozhi-3st&quot;,&quot;version&quot;:&quot;2.4.2.1&quot;}}
+                                                                       ← robot tự giới thiệu là một MCP server
+17:31:29  Received listen: {&quot;type&quot;:&quot;listen&quot;,&quot;state&quot;:&quot;start&quot;,&quot;mode&quot;:&quot;auto&quot;}   ← bắt đầu nghe
+   …      (robot gửi liên tục các gói Opus; người dùng nói; VAD chờ 700 ms im lặng)
+17:31:44  asr.openai - file path: tmp/asr_base_&lt;session&gt;_&lt;id&gt;.wav      ← đã ghép xong file WAV, gửi Groq
+17:31:44  asr.base   - Text: Cảm ơn                                     ← Groq trả chữ
+17:31:44  LLM received user message: Cảm ơn                            ← gửi LLM
+17:31:48  TTS failed (attempt 1): You&#x27;re welcome … No audio was received ← Edge TTS lỗi, thử lại
+   …      (thử lại 5 lần, mỗi lần khoảng 2,5 s)
+17:32:03  Sending audio message: SentenceType.FIRST, Happy to help     ← câu đầu tiên được gửi xuống robot
+17:32:04  Sending audio message: SentenceType.LAST                     ← hết lượt
+17:32:06  Received listen: {&quot;state&quot;:&quot;start&quot;,&quot;mode&quot;:&quot;auto&quot;}             ← robot nghe câu tiếp theo</code></pre>
+<p>Đọc log này ta thấy:</p>
+<ul><li>
+Từ ASR đến LLM gần như tức thì.
+</li><li>
+Phần lớn thời gian bị mất ở <strong>TTS</strong>, vì Edge TTS liên tục lỗi.
+</li><li>
+Robot trả lời <strong>bằng tiếng Anh</strong> ("You're welcome"). Đây là lỗi cấu hình, <strong>đã sửa ngày 05/12</strong>. Xem <a href="#319-vấn-đề-đã-biết-và-việc-còn-mở">mục 3.19</a>.
+</li></ul>
+<p><strong>Log hiện tại (05/12 23:03), sau khi chuyển sang Claude Haiku + Azure TTS:</strong></p>
+<pre class="code"><code>23:02:42  Received listen: {&quot;state&quot;:&quot;start&quot;,&quot;mode&quot;:&quot;auto&quot;}            ← bắt đầu nghe
+23:03:00  asr.base   - Text: Mà công mã tấn công cùng lúc 6 vùng của đối thủ.
+23:03:00  LLM received user message: …                               ← gửi Claude Haiku (vilao.ai)
+23:03:06  Sending first voice segment: Hì                            ← câu đầu (LLM mất khoảng 6 s)
+23:03:07  TTS succeeded: Hì, retried 0 times                         ← Azure: không lỗi lần nào
+23:03:07  Sending audio: nghe hơi lạ nha, công mã mà đánh cùng lúc 6 vùng thì là kiểu chiến thuật gì vậy?
+23:03:09  Sending audio: Cậu đang nói về cờ vua, cờ tướng hay một trò chơi nào đó à?
+23:03:19  Received listen: {&quot;state&quot;:&quot;start&quot;}                          ← robot nghe tiếp
+23:03:20  asr.base   - Text: Cảm ơn các bạn đã theo dõi và hẹn gặp lại.   ← ẢO GIÁC của Whisper (chỉ ~1 s tiếng ồn)
+23:03:23  Executing tool: handle_exit_intent                         ← LLM tưởng là lời tạm biệt → robot tự tắt</code></pre>
+<p>Đọc log này ta thấy:</p>
+<ul><li>
+Trả lời đã bằng <strong>tiếng Việt tự nhiên</strong>, và Azure TTS không lỗi lần nào.
+</li><li>
+Câu <em>"Cảm ơn các bạn đã theo dõi…"</em> không phải người dùng nói. Từ bản vá ngày 05/12, câu này <strong>bị lọc</strong> và chỉ còn một dòng <code>Ignored ASR hallucination</code> trong log.
+</li><li>
+Câu trả lời đầu tiên của phiên mất khoảng <strong>6 s</strong> ở LLM; các lượt sau khoảng 3 s. Xem lỗi 11 ở <a href="#319-vấn-đề-đã-biết-và-việc-còn-mở">mục 3.19</a>.
+</li></ul>
+<h3 id="18-khi-llm-gọi-công-cụ-ví-dụ-tăng-âm-lượng-lên-80">1.8 Khi LLM gọi công cụ: ví dụ "tăng âm lượng lên 80"</h3>
+<pre class="code"><code>Server → LLM      : câu hỏi + danh sách 16 tool của robot
+LLM    → Server   : tool_call: self_audio_speaker_set_volume {&quot;volume&quot;: 80}
+Server → Robot    : {&quot;type&quot;:&quot;mcp&quot;,&quot;payload&quot;:{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;method&quot;:&quot;tools/call&quot;,
+                     &quot;params&quot;:{&quot;name&quot;:&quot;self.audio_speaker.set_volume&quot;,&quot;arguments&quot;:{&quot;volume&quot;:80}},&quot;id&quot;:7}}
+Robot             : chỉnh âm lượng phần cứng
+Robot  → Server   : {&quot;type&quot;:&quot;mcp&quot;,&quot;payload&quot;:{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:7,&quot;result&quot;:{&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;true&quot;}]}}}
+Server → LLM      : kết quả tool
+LLM    → Server   : &quot;Mình đã tăng âm lượng lên 80 rồi nhé.&quot;
+Server → Robot    : TTS câu trả lời (Opus)</code></pre>
+<p>Có hai loại công cụ:</p>
+<ul><li>
+<strong>Công cụ của robot</strong>: âm lượng, báo thức, giá vàng SJC, xổ số, tin VnExpress, nhạc… Chúng được <strong>viết trong firmware</strong> và chạy trên robot.
+</li><li>
+<strong>Công cụ của server</strong>: thời tiết, tin tức newsnow… Chúng chạy trên Oracle, và robot không hề biết.
+</li></ul>
+<h3 id="19-thời-gian-của-một-lượt-trả-lời">1.9 Thời gian của một lượt trả lời</h3>
+<div class="tw"><table><thead><tr><th>Đoạn</th><th>Trước đây (Edge TTS)</th><th>Hiện tại (Azure TTS)</th></tr></thead><tbody>
+<tr><td>Chờ phát hiện nói xong (VAD)</td><td>0,7 s (cố định)</td><td>0,7 s</td></tr>
+<tr><td>ASR Groq</td><td>khoảng 0,35 s</td><td>khoảng 0,35 s</td></tr>
+<tr><td>LLM đến câu đầu</td><td>0,4–1 s (Groq, nhưng hay phải chờ vì giới hạn token)</td><td>1–2 s (Claude Haiku 5.5 qua vilao.ai)</td></tr>
+<tr><td>TTS câu đầu</td><td><strong>6–16 s, hay lỗi</strong></td><td><strong>khoảng 0,6–1,1 s</strong> (đo thật, region <code>eastus</code>)</td></tr>
+<tr><td>Mạng robot ↔ Oracle</td><td>khoảng 0,05–0,2 s</td><td>như cũ</td></tr>
+<tr><td><strong>Tổng, từ lúc nói xong đến lúc nghe tiếng</strong></td><td><strong>khoảng 8–18 s</strong></td><td><strong>khoảng 2–3 s</strong> khi thử riêng; trên robot đo được <strong>3–4 s</strong>, riêng câu đầu tiên của phiên khoảng <strong>7 s</strong></td></tr>
+</tbody></table></div>
+<p>Ghi chú: LLM trên robot chậm hơn khi thử riêng vì mỗi request mang theo prompt dài khoảng 8.000 ký tự và danh sách 16 tool của robot cùng các plugin; request đầu của phiên thường chậm nhất.</p>
+<h3 id="110-quyền-riêng-tư-dữ-liệu-nào-không-bị-gửi-đi">1.10 Quyền riêng tư: dữ liệu nào <strong>không</strong> bị gửi đi</h3>
+<ul><li>
+Khi robot ở trạng thái chờ, âm thanh <strong>không rời khỏi chip</strong>. Từ đánh thức được nhận dạng ngay trên robot.
+</li><li>
+Robot không có API key nào, nên không thể tự gửi dữ liệu cho dịch vụ AI.
+</li><li>
+Những thứ server <strong>có lưu</strong> (vì <code>chat_history_conf=2</code>):
+<ul><li>
+chữ và âm thanh của các lượt trò chuyện trong MySQL (bảng <code>ai_agent_chat_history</code>, <code>ai_agent_chat_audio</code>);
+</li><li>
+file âm thanh tạm, bị xóa ngay sau khi dùng (<code>delete_audio=true</code>).
+</li></ul>
+</li><li>
+Câu nói được gửi tới Groq, Microsoft và Google theo điều khoản của từng dịch vụ. Gemini free tier có thể dùng dữ liệu để cải thiện mô hình.
+</li></ul>
+<hr>
+<h2 id="phần-2--esp32-s3-cho-người-mới">Phần 2 · ESP32-S3 cho người mới</h2>
+<h3 id="21-vi-điều-khiển-là-gì">2.1 Vi điều khiển là gì?</h3>
+<p><strong>Máy tính hay điện thoại</strong> chạy một hệ điều hành lớn (Windows, Android, Linux), có nhiều GB RAM, và chạy cùng lúc rất nhiều ứng dụng.</p>
+<p><strong>Vi điều khiển</strong> (microcontroller, MCU) là một máy tính tí hon gói gọn trong <strong>một con chip</strong> giá vài đô la:</p>
+<ul><li>
+chỉ chạy <strong>một chương trình duy nhất</strong>, gọi là <strong>firmware</strong>, do bạn nạp vào;
+</li><li>
+bật lên là chạy ngay, trong chưa tới 1 giây;
+</li><li>
+tiêu thụ rất ít điện;
+</li><li>
+điều khiển trực tiếp phần cứng qua các <strong>chân GPIO</strong>: đèn, nút bấm, micro, loa, cảm biến, động cơ…
+</li></ul>
+<p><strong>ESP32-S3</strong> là một vi điều khiển của hãng <strong>Espressif</strong> (Thượng Hải). Điểm đặc biệt của nó là <strong>tích hợp sẵn Wi-Fi và Bluetooth</strong> cùng khả năng tăng tốc AI nhỏ. Vì vậy nó rất hợp làm "não" cho thiết bị IoT và robot giọng nói.</p>
+<h3 id="22-thông-số-và-ý-nghĩa">2.2 Thông số và ý nghĩa</h3>
+<div class="tw"><table><thead><tr><th>Thông số</th><th>ESP32-S3</th><th>Hiểu đơn giản</th></tr></thead><tbody>
+<tr><td>CPU</td><td>2 nhân <strong>Xtensa LX7</strong>, tới <strong>240 MHz</strong></td><td>Nhanh cỡ máy tính năm 1997. Đủ để xử lý âm thanh và giao diện màn hình nhỏ</td></tr>
+<tr><td>RAM trong chip (SRAM)</td><td><strong>512 KB</strong></td><td>Bộ nhớ làm việc tốc độ cao, rất nhỏ (bằng khoảng 1/16.000 RAM điện thoại)</td></tr>
+<tr><td>PSRAM gắn ngoài</td><td>thường <strong>8 MB</strong></td><td>RAM phụ, chậm hơn, dùng cho bộ đệm âm thanh và hình ảnh</td></tr>
+<tr><td>Flash gắn ngoài</td><td>thường <strong>16 MB</strong></td><td>"Ổ cứng" chứa firmware, mô hình từ đánh thức, phông chữ, cài đặt</td></tr>
+<tr><td>Wi-Fi</td><td>802.11 b/g/n, <strong>2,4 GHz</strong></td><td><strong>Không</strong> hỗ trợ Wi-Fi 5 GHz. Router phải bật băng 2,4 GHz</td></tr>
+<tr><td>Bluetooth</td><td><strong>Bluetooth 5 LE</strong> (năng lượng thấp)</td><td>Không có Bluetooth "cổ điển", nên không làm loa Bluetooth A2DP được</td></tr>
+<tr><td>Tăng tốc AI</td><td>Lệnh <strong>vector (SIMD)</strong></td><td>Chạy được mô hình AI tí hon: từ đánh thức, nhận diện vài lệnh, nhận diện khuôn mặt đơn giản</td></tr>
+<tr><td>GPIO</td><td>tới <strong>45 chân</strong></td><td>Gắn nút, LED, cảm biến, động cơ…</td></tr>
+<tr><td>Giao tiếp</td><td>I2S (âm thanh), I2C, SPI, UART, USB, ADC, cảm ứng chạm, giao diện LCD, giao diện camera</td><td>"Cổng cắm" cho đủ loại linh kiện</td></tr>
+<tr><td>USB</td><td>USB OTG và USB Serial/JTAG</td><td>Cắm USB-C vào máy tính để nạp code và xem log, không cần mạch chuyển đổi riêng</td></tr>
+<tr><td>Tiết kiệm điện</td><td>Chế độ ngủ sâu tiêu thụ vài µA</td><td>Chạy pin được lâu khi ít dùng</td></tr>
+<tr><td>Giá</td><td>khoảng 3–5 USD mỗi module</td><td>Rẻ</td></tr>
+</tbody></table></div>
+<p>Ví dụ module phổ biến: <strong>ESP32-S3-WROOM-1-N16R8</strong> nghĩa là có 16 MB Flash và 8 MB PSRAM.</p>
+<h3 id="23-esp32-s3-làm-được-gì-và-không-làm-được-gì">2.3 ESP32-S3 làm được gì và không làm được gì</h3>
+<p><strong>Làm tốt:</strong></p>
+<ul><li>
+Thu âm và phát âm thanh chất lượng giọng nói, xử lý âm thanh thời gian thực (khử vọng, lọc ồn).
+</li><li>
+Nhận dạng <strong>từ đánh thức</strong> và vài chục <strong>lệnh giọng nói cố định</strong> ngay trên chip, không cần mạng (thư viện ESP-SR: WakeNet, MultiNet).
+</li><li>
+Kết nối Wi-Fi, gọi HTTPS, giữ WebSocket hoặc MQTT, tự cập nhật firmware qua mạng (OTA).
+</li><li>
+Vẽ giao diện trên màn hình LCD/OLED nhỏ bằng thư viện <strong>LVGL</strong>: biểu cảm, chữ, hình.
+</li><li>
+Đọc cảm biến (nhiệt độ, chuyển động…), điều khiển LED, relay, động cơ servo.
+</li><li>
+Chụp ảnh với camera nhỏ (ví dụ OV2640) và gửi lên server để AI "nhìn".
+</li></ul>
+<p><strong>Không làm được, nên mới cần server:</strong></p>
+<ul><li>
+Chạy mô hình ngôn ngữ lớn (LLM). Không đủ RAM, cần hàng chục GB.
+</li><li>
+Nhận dạng giọng nói <strong>tự do</strong> chất lượng cao cho tiếng Việt (ASR như Whisper).
+</li><li>
+Tổng hợp giọng nói tự nhiên (TTS neural).
+</li><li>
+Chạy Linux, Python hay Docker. Firmware viết bằng <strong>C/C++</strong> trên hệ điều hành thời gian thực <strong>FreeRTOS</strong>.
+</li></ul>
+<h3 id="24-bên-trong-một-robot-xiaozhi-điển-hình">2.4 Bên trong một robot Xiaozhi điển hình</h3>
+<pre class="code diagram"><code>                 ┌─────────────────────────── Bo mạch robot ──────────────────────────┐
+ Micro MEMS ──I2S──▶│                                                                  │
+ (INMP441 hoặc      │                       ESP32-S3                                   │──SPI──▶ Màn hình LCD/OLED
+  codec ES7210)     │   ┌────────┐ ┌────────┐ ┌──────────┐ ┌───────────────┐          │        (ST7789, SSD1306…)
+                    │   │ Nhân 0 │ │ Nhân 1 │ │ Wi-Fi/BLE│ │ SRAM 512 KB   │          │──GPIO─▶ Nút bấm, LED RGB
+ Loa ◀── Ampli ◀─I2S─│   └────────┘ └────────┘ └──────────┘ └───────────────┘          │
+ (MAX98357A hoặc    │           │ SPI/QSPI/OPI                                         │──I2C──▶ Cảm biến / codec
+  codec ES8311)     │     ┌─────┴──────┐  ┌──────────┐                                 │
+                    │     │ Flash 16 MB│  │PSRAM 8 MB│                                 │──USB-C─▶ Máy tính (nạp code, log)
+                    │     └────────────┘  └──────────┘                                 │
+                    └──────────────────────────────┬───────────────────────────────────┘
+                                                  │
+                                     Pin Li-ion + mạch sạc (tùy mẫu)</code></pre>
+<div class="tw"><table><thead><tr><th>Linh kiện</th><th>Nhiệm vụ</th><th>Giao tiếp với chip</th></tr></thead><tbody>
+<tr><td><strong>Micro MEMS</strong> hoặc <strong>codec ADC</strong></td><td>Thu tiếng, chuyển thành số</td><td><strong>I2S</strong>: đường truyền âm thanh số chuyên dụng</td></tr>
+<tr><td><strong>Ampli Class-D</strong> hoặc <strong>codec DAC</strong> + loa</td><td>Biến số thành tiếng</td><td>I2S</td></tr>
+<tr><td><strong>Codec âm thanh</strong> (ES8311, ES7210…)</td><td>Gộp micro, loa và chỉnh âm lượng phần cứng; một số codec có đường "tham chiếu" để khử vọng</td><td>I2S (âm thanh) + I2C (lệnh cài đặt)</td></tr>
+<tr><td><strong>Màn hình</strong></td><td>Hiện biểu cảm, chữ, trạng thái</td><td>SPI hoặc I2C</td></tr>
+<tr><td><strong>Nút BOOT/nút nói</strong></td><td>Bấm để nói, ngắt lời, vào chế độ nạp code</td><td>GPIO</td></tr>
+<tr><td><strong>LED</strong></td><td>Báo trạng thái</td><td>GPIO hoặc RMT</td></tr>
+<tr><td><strong>Pin + mạch sạc</strong></td><td>Chạy không dây</td><td>ADC đo điện áp pin</td></tr>
+</tbody></table></div>
+<p>Robot của bạn tự giới thiệu với server bằng tên firmware <strong><code>ostb-xiaozhi-3st</code></strong>, phiên bản <strong>2.4.2.1</strong>. Đây là bản firmware <strong>tùy biến cho người Việt</strong>, có các tool VnExpress, giá vàng SJC, xổ số, radio, kể truyện. Bản này dựa trên dự án mã nguồn mở xiaozhi-esp32. Sơ đồ chân và linh kiện cụ thể tùy nhà sản xuất bo mạch. Bảng trên là cấu hình <strong>điển hình</strong>.</p>
+<h3 id="25-firmware-xiaozhi-mã-nguồn-ngôn-ngữ-cấu-trúc">2.5 Firmware Xiaozhi: mã nguồn, ngôn ngữ, cấu trúc</h3>
+<div class="tw"><table><thead><tr><th>Mục</th><th>Chi tiết</th></tr></thead><tbody>
+<tr><td>Dự án gốc</td><td><strong>xiaozhi-esp32</strong>: <code>https://github.com/78/xiaozhi-esp32</code> (tác giả "虾哥" / 78), giấy phép <strong>MIT</strong></td></tr>
+<tr><td>Ngôn ngữ</td><td><strong>C++</strong></td></tr>
+<tr><td>Bộ công cụ</td><td><strong>ESP-IDF</strong> (Espressif IoT Development Framework, bản 5.x)</td></tr>
+<tr><td>Hệ điều hành trên chip</td><td><strong>FreeRTOS</strong>: chia việc thành nhiều "task" chạy song song</td></tr>
+<tr><td>Hỗ trợ</td><td>Hơn 70 mẫu bo mạch; chip ESP32-S3, ESP32-C3, ESP32-C6, ESP32-P4</td></tr>
+</tbody></table></div>
+<p>Các khối chính trong firmware:</p>
+<div class="tw"><table><thead><tr><th>Khối</th><th>Việc làm</th></tr></thead><tbody>
+<tr><td><code>main.cc</code> → <code>Application</code></td><td>Điểm khởi đầu; điều phối toàn bộ máy trạng thái của robot</td></tr>
+<tr><td><code>boards/&lt;tên-board&gt;/</code></td><td>Mô tả phần cứng từng mẫu: chân nào nối micro, loa, màn hình, nút</td></tr>
+<tr><td><code>audio/</code> (AudioService, codecs)</td><td>Đọc/ghi I2S, AFE (khử vọng, lọc ồn), từ đánh thức, mã hóa/giải mã <strong>Opus</strong></td></tr>
+<tr><td><code>protocols/</code></td><td>Giao thức với server: <strong>WebSocket</strong> (đang dùng) hoặc <strong>MQTT + UDP</strong></td></tr>
+<tr><td><code>ota.cc</code></td><td>Gọi OTA, kiểm tra firmware mới, nhận mã kích hoạt</td></tr>
+<tr><td><code>display/</code></td><td>Giao diện LVGL: biểu cảm, chữ phụ đề, trạng thái pin và Wi-Fi</td></tr>
+<tr><td><code>mcp_server.cc</code></td><td>Khai báo và thực thi các <strong>tool</strong> mà AI được phép gọi</td></tr>
+<tr><td><code>settings</code> (NVS)</td><td>Lưu Wi-Fi, địa chỉ server, âm lượng… vào flash</td></tr>
+<tr><td><code>assets/</code></td><td>Mô hình từ đánh thức, phông chữ, hình biểu cảm, âm thanh hệ thống</td></tr>
+</tbody></table></div>
+<h3 id="26-bộ-nhớ-flash-được-chia-thế-nào-bảng-phân-vùng">2.6 Bộ nhớ flash được chia thế nào (bảng phân vùng)</h3>
+<p>Flash 16 MB được chia thành các <strong>phân vùng</strong> (partition), giống như chia ổ cứng thành nhiều ổ đĩa. Bảng điển hình của Xiaozhi:</p>
+<pre class="code diagram"><code> Địa chỉ    ┌──────────────────────────────┐
+ 0x0000     │ Bootloader (khoảng 20–30 KB) │  chương trình mồi, chạy đầu tiên
+ 0x8000     │ Bảng phân vùng               │  &quot;mục lục&quot; của flash
+ 0x9000     │ nvs        (khoảng 16 KB)    │  cài đặt: Wi-Fi, âm lượng, UUID…
+            │ otadata    (8 KB)            │  ghi &quot;đang dùng ota_0 hay ota_1&quot;
+            │ phy_init   (4 KB)            │  hiệu chỉnh sóng radio
+            │ ota_0      (khoảng 4 MB)     │  firmware bản A
+            │ ota_1      (khoảng 4 MB)     │  firmware bản B
+            │ assets     (phần còn lại)    │  mô hình từ đánh thức, phông, ảnh
+            └──────────────────────────────┘</code></pre>
+<p><strong>Vì sao có 2 phân vùng ota_0 và ota_1?</strong> Khi cập nhật qua mạng, firmware mới được ghi vào phân vùng <strong>đang không dùng</strong>. Ghi xong và kiểm tra hợp lệ, robot mới đổi <code>otadata</code> sang phân vùng mới rồi khởi động lại. Nếu mất điện giữa chừng, robot vẫn còn bản cũ để chạy. Robot <strong>không bị "brick"</strong>.</p>
+<h3 id="27-quá-trình-khởi-động-boot-từng-bước">2.7 Quá trình khởi động (boot) từng bước</h3>
+<pre class="code diagram"><code> Cắm điện / nhấn RESET
+        │
+        ▼
+ ① ROM bootloader (khắc cứng trong chip, không sửa được)
+        │  đọc &quot;chân strapping&quot; GPIO0:
+        ├── GPIO0 = thấp (đang giữ nút BOOT) ──▶ CHẾ ĐỘ NẠP CODE: chờ lệnh qua USB
+        ▼
+ ② Second-stage bootloader (trong flash, địa chỉ 0x0)
+        │  đọc bảng phân vùng ở 0x8000
+        │  đọc otadata → chọn ota_0 hay ota_1
+        │  kiểm tra checksum/chữ ký của firmware
+        ▼
+ ③ Nạp firmware: ánh xạ flash vào bộ nhớ (chạy trực tiếp từ flash qua cache – XIP)
+        ▼
+ ④ ESP-IDF khởi tạo: đồng hồ, PSRAM, heap, FreeRTOS → gọi app_main()
+        ▼
+ ⑤ Ứng dụng Xiaozhi:
+     a. Khởi tạo board: chân I2S, codec, màn hình, nút, LED       → màn hình hiện logo
+     b. Đọc NVS: có cấu hình Wi-Fi chưa?
+          ├── chưa ──▶ bật điểm phát Wi-Fi &quot;Xiaozhi-XXXX&quot; để cài đặt (mục 2.9)
+          ▼
+     c. Kết nối Wi-Fi, đồng bộ giờ
+     d. Gọi OTA → nhận địa chỉ WebSocket, token, firmware mới, mã kích hoạt
+          ├── có firmware mới ──▶ tải về ota_1, đổi otadata, khởi động lại
+          ├── chưa kích hoạt ──▶ đọc và hiện mã 6 số, chờ bạn nhập vào console
+          ▼
+     e. Nạp mô hình từ đánh thức, khởi động các task âm thanh
+     f. Phát âm &quot;sẵn sàng&quot; → trạng thái IDLE (chờ)</code></pre>
+<p>Toàn bộ quá trình mất khoảng <strong>3–8 giây</strong>. Phần lâu nhất là kết nối Wi-Fi và gọi OTA.</p>
+<h3 id="28-nạp-code-flash-firmware-3-cách">2.8 Nạp code (flash firmware): 3 cách</h3>
+<p>Khi muốn thay firmware, ví dụ cập nhật hoặc đổi sang bản khác:</p>
+<blockquote><strong>Cảnh báo:</strong> robot của bạn đang chạy firmware tùy biến tiếng Việt <code>ostb-xiaozhi-3st</code>. Nếu nạp firmware xiaozhi-esp32 <strong>gốc</strong>, bạn sẽ <strong>mất</strong> các tool VnExpress, giá vàng, xổ số, radio… Hãy chắc chắn bạn có file firmware của nhà cung cấp trước khi nạp đè.</blockquote>
+<p><strong>Cách 1: Nạp qua trình duyệt (dễ nhất)</strong></p>
+<ol><li>
+Dùng Chrome hoặc Edge (hỗ trợ Web Serial).
+</li><li>
+Mở trang flasher của nhà cung cấp firmware, hoặc <strong>ESP Launchpad</strong> của Espressif.
+</li><li>
+Cắm robot vào máy tính bằng cáp <strong>USB-C có dây dữ liệu</strong>.
+</li><li>
+Chọn cổng COM và bấm Flash. Trang sẽ ghi file <code>merged-binary.bin</code> vào địa chỉ <code>0x0</code>.
+</li></ol>
+<p><strong>Cách 2: Dùng công cụ <code>esptool</code></strong> (Python, mọi hệ điều hành):</p>
+<pre class="code"><code class="lang-bash">pip install esptool</code></pre>
+<pre class="code"><code class="lang-bash">esptool.py --chip esp32s3 --port /dev/ttyACM0 -b 921600 write_flash 0x0 merged-binary.bin</code></pre>
+<p>Trên Windows thay <code>/dev/ttyACM0</code> bằng <code>COM5</code> hoặc cổng tương ứng. Nếu báo không kết nối được: <strong>giữ nút BOOT</strong>, nhấn rồi thả <strong>RESET</strong>, sau đó thả BOOT để vào chế độ nạp.</p>
+<p><strong>Cách 3: Tự build từ mã nguồn</strong> (khi muốn sửa firmware):</p>
+<ol><li>
+Cài <strong>ESP-IDF 5.x</strong> (theo hướng dẫn của Espressif hoặc qua extension ESP-IDF trên VS Code).
+</li><li>
+Lấy mã nguồn:
+</li></ol>
+<pre class="code"><code class="lang-bash">git clone https://github.com/78/xiaozhi-esp32.git</code></pre>
+<ol start="3"><li>
+Chọn chip:
+</li></ol>
+<pre class="code"><code class="lang-bash">idf.py set-target esp32s3</code></pre>
+<ol start="4"><li>
+Mở <code>idf.py menuconfig</code> → <strong>Xiaozhi Assistant</strong>. Chọn <strong>Board Type</strong> đúng mẫu, <strong>OTA URL</strong> (<code>https://xiaozhi.pinkgarden.dev/xiaozhi/ota/</code>) và ngôn ngữ.
+</li><li>
+Build, nạp và xem log:
+</li></ol>
+<pre class="code"><code class="lang-bash">idf.py build flash monitor</code></pre>
+<p><strong>Cách 4: OTA qua mạng.</strong> Không cần cáp. Tải file <code>.bin</code> lên console → <em>OTA management</em>. Lần khởi động sau, robot tự tải về và cài. Robot tự cập nhật nếu <code>auto_update</code> của thiết bị đang bật.</p>
+<p><strong>Xem log của robot</strong> để gỡ lỗi: cắm USB rồi chạy <code>idf.py monitor</code>, hoặc dùng bất kỳ phần mềm serial nào ở tốc độ 115200. Log sẽ hiện các dòng như <code>Wifi connected</code>, <code>OTA</code>, <code>Websocket connected</code>, <code>STATE: listening</code>…</p>
+<h3 id="29-lần-đầu-dùng-cài-wi-fi-và-kích-hoạt">2.9 Lần đầu dùng: cài Wi-Fi và kích hoạt</h3>
+<ol><li>
+Lần đầu bật, robot chưa biết Wi-Fi nào. Nó tự phát một mạng Wi-Fi tên <strong><code>Xiaozhi-XXXX</code></strong> và đọc hướng dẫn.
+</li><li>
+Dùng điện thoại kết nối vào mạng đó. Trang cài đặt tự mở, hoặc bạn mở <code>http://192.168.4.1</code>.
+</li><li>
+Chọn Wi-Fi nhà bạn (<strong>phải là 2,4 GHz</strong>) và nhập mật khẩu. Robot lưu vào <strong>NVS</strong> rồi khởi động lại.
+</li><li>
+Robot gọi OTA. Vì chưa được đăng ký, server trả <strong>mã 6 số</strong>. Robot đọc to mã đó và hiện lên màn hình.
+</li><li>
+Vào <strong>console.pinkgarden.dev</strong> → Agents → <strong>Add device</strong> → nhập mã. Robot giờ đã thuộc agent <code>TamAgent</code>.
+</li><li>
+Muốn đổi Wi-Fi sau này: thường là giữ nút hoặc nhấn nhiều lần khi khởi động để vào lại chế độ cài Wi-Fi. Cách làm cụ thể tùy board.
+</li></ol>
+<h3 id="210-bên-trong-firmware-khi-đang-chạy">2.10 Bên trong firmware khi đang chạy</h3>
+<p>FreeRTOS chạy song song nhiều <strong>task</strong>, giống các "luồng" trong máy tính:</p>
+<div class="tw"><table><thead><tr><th>Task</th><th>Việc làm liên tục</th></tr></thead><tbody>
+<tr><td>Audio input</td><td>Đọc PCM từ micro qua I2S, khoảng mỗi 10–30 ms</td></tr>
+<tr><td>AFE / Wake word</td><td>Khử vọng, lọc ồn, chạy WakeNet tìm từ đánh thức</td></tr>
+<tr><td>Opus encoder</td><td>Nén khung 60 ms rồi đẩy vào hàng đợi gửi</td></tr>
+<tr><td>Network</td><td>Giữ WebSocket, gửi gói Opus, nhận JSON và gói âm thanh</td></tr>
+<tr><td>Opus decoder + Audio output</td><td>Giải nén âm thanh server gửi về, đẩy ra loa</td></tr>
+<tr><td>Display (LVGL)</td><td>Vẽ biểu cảm, phụ đề, biểu tượng pin và Wi-Fi</td></tr>
+<tr><td>Main loop / Application</td><td>Máy trạng thái, xử lý nút bấm và lệnh từ server</td></tr>
+</tbody></table></div>
+<p><strong>Máy trạng thái</strong> (state machine) của robot:</p>
+<pre class="code diagram"><code> Starting ─▶ WifiConfiguring (nếu chưa có Wi-Fi)
+    │
+    ▼
+ Activating (OTA, mã kích hoạt) ─▶ Upgrading (nếu có firmware mới)
+    │
+    ▼
+ ┌──────▶ Idle ──(từ đánh thức / bấm nút)──▶ Connecting ──▶ Listening ──(server gửi tts start)──▶ Speaking
+ │                                                              ▲                                    │
+ │                                                              └────────(tts stop, hội thoại tiếp)──┘
+ └───────────────(hết hội thoại / 120 s im lặng / &quot;tạm biệt&quot;)───────────────────────────────────────┘</code></pre>
+<p><strong>Ba chế độ nghe:</strong></p>
+<div class="tw"><table><thead><tr><th>Chế độ</th><th>Cách hoạt động</th><th>Robot này</th></tr></thead><tbody>
+<tr><td><code>auto</code></td><td>Robot gửi âm thanh liên tục, <strong>server</strong> dùng VAD quyết định khi nào bạn nói xong</td><td>✅ đang dùng</td></tr>
+<tr><td><code>manual</code></td><td>Bấm giữ nút để nói, thả nút là robot gửi <code>listen stop</code></td><td></td></tr>
+<tr><td><code>realtime</code></td><td>Nghe cả khi đang nói, cho phép ngắt lời bằng giọng. Cần khử vọng tốt</td><td></td></tr>
+</tbody></table></div>
+<h3 id="211-âm-thanh-trên-robot-từ-sóng-âm-đến-gói-opus">2.11 Âm thanh trên robot: từ sóng âm đến gói Opus</h3>
+<div class="tw"><table><thead><tr><th>Khái niệm</th><th>Giải thích</th><th>Giá trị ở robot này</th></tr></thead><tbody>
+<tr><td><strong>Tần số lấy mẫu</strong> (sample rate)</td><td>Số lần đo âm thanh mỗi giây. Giọng người cần khoảng 8–16 kHz</td><td>Thu 16.000 lần/s; phát 24.000 lần/s</td></tr>
+<tr><td><strong>Độ sâu bit</strong></td><td>Độ chính xác mỗi lần đo</td><td>16-bit</td></tr>
+<tr><td><strong>Kênh</strong></td><td>Mono (1) hay stereo (2)</td><td>Mono</td></tr>
+<tr><td><strong>PCM</strong></td><td>Âm thanh "thô", chưa nén</td><td>16 kHz × 16 bit = 256 kbit/s = <strong>32 KB/s</strong></td></tr>
+<tr><td><strong>Opus</strong></td><td>Codec nén âm thanh độ trễ thấp, rất tốt cho giọng nói (dùng trong Zoom, Discord, WhatsApp)</td><td>Khoảng 1–3 KB/s, nhỏ hơn khoảng 10–20 lần</td></tr>
+<tr><td><strong>Khung</strong> (frame)</td><td>Một miếng âm thanh nén độc lập</td><td>60 ms = 960 mẫu → 1 gói WebSocket</td></tr>
+</tbody></table></div>
+<p>Vì sao không gửi PCM thô? Wi-Fi gia đình thừa sức chở 32 KB/s, nhưng nén Opus giúp:</p>
+<ul><li>
+<strong>ít trễ hơn</strong> khi mạng chập chờn;
+</li><li>
+<strong>ít tốn băng thông</strong> cho server;
+</li><li>
+chuẩn chung với hệ sinh thái Xiaozhi.
+</li></ul>
+<p><strong>Protocol-Version: 1</strong> nghĩa là mỗi message nhị phân chỉ chứa <strong>đúng một gói Opus</strong>, không có header. Bản 2 và 3 thêm header có timestamp, phục vụ đồng bộ và khử vọng phía server.</p>
+<h3 id="212-robot-là-một-mcp-server">2.12 Robot là một "MCP server"</h3>
+<p><strong>MCP</strong> (Model Context Protocol) là chuẩn để AI biết "có những công cụ nào và gọi chúng ra sao". Firmware Xiaozhi tự đóng vai <strong>MCP server</strong>:</p>
+<ol><li>
+Khi mở phiên, server Oracle hỏi <code>tools/list</code>.
+</li><li>
+Robot trả về danh sách tool, mỗi tool có tên, mô tả và tham số kiểu JSON Schema.
+</li><li>
+Khi LLM muốn dùng, server gửi <code>tools/call</code> và robot thực thi bằng C++ ngay trên chip.
+</li></ol>
+<p>16 tool của robot này: <code>self.get_device_status</code>, <code>self.audio_speaker.set_volume</code>, <code>self.screen.set_brightness</code>, <code>self.screen.set_theme</code>, 3 kênh phát nhạc, radio, kể truyện, thumbnail bài hát, tin VnExpress (2 tool), giá vàng SJC, xổ số, báo thức, chế độ màn hình.</p>
+<p>Server tự đổi dấu <code>.</code> trong tên thành <code>_</code> để hợp lệ với LLM, ví dụ <code>self_audio_speaker_set_volume</code>. Chi tiết ở <a href="#310-công-cụ-mcp-của-robot-và-plugin-của-server">mục 3.10</a>.</p>
+<h3 id="213-có-thể-tùy-biến-gì-trên-robot">2.13 Có thể tùy biến gì trên robot</h3>
+<div class="tw"><table><thead><tr><th>Muốn</th><th>Cách làm</th><th>Độ khó</th></tr></thead><tbody>
+<tr><td>Đổi server mà robot kết nối</td><td>Đổi <strong>OTA URL</strong> (menuconfig hoặc trang cài đặt của firmware). Server trả WebSocket URL qua OTA</td><td>Dễ</td></tr>
+<tr><td>Đổi Wi-Fi</td><td>Vào lại chế độ cài Wi-Fi (mục 2.9)</td><td>Dễ</td></tr>
+<tr><td>Đổi giọng, tính cách, ngôn ngữ, AI</td><td><strong>Không cần sửa robot</strong>. Làm trên console (Phần 3)</td><td>Dễ</td></tr>
+<tr><td>Thêm tool mới chạy <strong>trên server</strong> (gọi API web…)</td><td>Viết plugin Python trên server (<a href="#312-tùy-biến-được-gì-3-cấp-độ">mục 3.12</a>)</td><td>Trung bình</td></tr>
+<tr><td>Thêm tool điều khiển <strong>phần cứng</strong> (LED, servo, cảm biến)</td><td>Sửa firmware: đăng ký tool trong <code>McpServer</code> bằng C++, build lại</td><td>Khó</td></tr>
+<tr><td>Đổi từ đánh thức</td><td>Chọn mô hình WakeNet khác trong menuconfig (danh sách có sẵn), hoặc đặt từ tùy chỉnh trên chip hỗ trợ</td><td>Khó</td></tr>
+<tr><td>Đổi biểu cảm, giao diện màn hình</td><td>Sửa phần <code>display/</code> (LVGL) và assets</td><td>Khó</td></tr>
+<tr><td>Hỗ trợ bo mạch mới</td><td>Tạo thư mục <code>boards/&lt;tên&gt;/</code> khai báo chân</td><td>Khó</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="phần-3--server-xiaozhi-trên-oracle">Phần 3 · Server Xiaozhi trên Oracle</h2>
+<h3 id="31-dự-án-mã-nguồn-mở-xiaozhi-esp32-server">3.1 Dự án mã nguồn mở xiaozhi-esp32-server</h3>
+<div class="tw"><table><thead><tr><th>Mục</th><th>Chi tiết</th></tr></thead><tbody>
+<tr><td>Tên</td><td><strong>xiaozhi-esp32-server</strong></td></tr>
+<tr><td>Nguồn</td><td><code>https://github.com/xinnan-tech/xiaozhi-esp32-server</code></td></tr>
+<tr><td>Tác giả</td><td>Nhóm xinnan-tech (Trung Quốc), cộng đồng đóng góp</td></tr>
+<tr><td>Giấy phép</td><td><strong>MIT</strong>: được dùng, sửa, thương mại hóa; chỉ cần giữ thông báo bản quyền</td></tr>
+<tr><td>Phiên bản đang chạy</td><td><strong>0.9.7</strong> (hiện trong mỗi dòng log: <code>[0.9.7-…]</code>)</td></tr>
+<tr><td>Quan hệ với firmware</td><td>Là backend <strong>thay thế</strong> cho server chính thức <code>xiaozhi.me</code> của dự án firmware xiaozhi-esp32. Robot nói cùng một giao thức</td></tr>
+<tr><td>Mã nguồn trên VM</td><td><code>/home/ubuntu/xiaozhi-server/src/</code> (bản tải về, <strong>không</strong> phải git clone)</td></tr>
+</tbody></table></div>
+<p>Dự án gồm các thành phần (thư mục <code>src/main/</code>):</p>
+<div class="tw"><table><thead><tr><th>Thư mục</th><th>Ngôn ngữ</th><th>Vai trò</th><th>Đang dùng</th></tr></thead><tbody>
+<tr><td><code>xiaozhi-server/</code></td><td><strong>Python 3</strong> (asyncio)</td><td>Lõi hội thoại: WebSocket, VAD, ASR, LLM, TTS, tool</td><td>✅</td></tr>
+<tr><td><code>manager-api/</code></td><td><strong>Java 21, Spring Boot</strong></td><td>API quản trị: OTA, kích hoạt, agent, model, lịch sử</td><td>✅</td></tr>
+<tr><td><code>manager-web/</code></td><td><strong>Vue 2 + Element UI</strong></td><td>Giao diện console trên web</td><td>✅ (đã dịch tiếng Anh)</td></tr>
+<tr><td><code>manager-mobile/</code></td><td>uni-app (Vue 3)</td><td>App quản trị trên điện thoại</td><td>✗</td></tr>
+<tr><td><code>digital-human/</code></td><td></td><td>Giao diện nhân vật ảo</td><td>✗</td></tr>
+</tbody></table></div>
+<h3 id="32-hai-chế-độ-triển-khai-simple-và-full">3.2 Hai chế độ triển khai: simple và full</h3>
+<div class="tw"><table><thead><tr><th></th><th><strong>Simple</strong> (chỉ server)</th><th><strong>Full</strong> (server + console) ← <strong>đang dùng</strong></th></tr></thead><tbody>
+<tr><td>Container</td><td>1 (<code>xiaozhi-esp32-server</code>)</td><td>4 (server, web, MySQL, Redis)</td></tr>
+<tr><td>Cấu hình</td><td>Sửa file <code>data/.config.yaml</code> bằng tay</td><td>Giao diện web, lưu trong MySQL</td></tr>
+<tr><td>Nhiều robot, mỗi robot một tính cách</td><td>Khó</td><td>Có: mỗi robot gắn với một <strong>agent</strong></td></tr>
+<tr><td>Kích hoạt bằng mã 6 số</td><td>Không</td><td>Có</td></tr>
+<tr><td>Lịch sử chat, OTA firmware</td><td>Không</td><td>Có</td></tr>
+<tr><td>RAM</td><td>khoảng 1–2 GB</td><td>khoảng 2–3 GB</td></tr>
+</tbody></table></div>
+<p>VM này chạy simple mode từ 19/10/2026, rồi lên full mode. Bản cấu hình cũ lưu ở <code>backups/20261019-155234/</code>.</p>
+<h3 id="33-hạ-tầng-vm-oracle">3.3 Hạ tầng VM Oracle</h3>
+<div class="tw"><table><thead><tr><th>Thuộc tính</th><th>Giá trị</th></tr></thead><tbody>
+<tr><td>Nhà cung cấp</td><td>Oracle Cloud, máy Ampere <strong>ARM64 (aarch64)</strong></td></tr>
+<tr><td>Kernel</td><td>Linux 6.17.0-1018-oracle (Ubuntu)</td></tr>
+<tr><td>CPU / RAM</td><td>2 vCPU / 11 GiB (khoảng 5 GiB còn trống)</td></tr>
+<tr><td>Ổ đĩa</td><td>193 GB (đã dùng 26%)</td></tr>
+<tr><td>Thư mục dự án</td><td><code>/home/ubuntu/xiaozhi-server</code></td></tr>
+<tr><td>Múi giờ container</td><td><code>Asia/Ho_Chi_Minh</code></td></tr>
+</tbody></table></div>
+<p>VM này còn chạy các dịch vụ khác:</p>
+<ul><li>
+<strong>sky-rooms</strong>: web, api, booking, postgres và <strong>Caddy</strong>;
+</li><li>
+<strong>open-webui</strong>.
+</li></ul>
+<p>Xiaozhi <strong>dùng chung Caddy</strong> của sky-rooms làm cửa ngõ HTTPS.</p>
+<p>Cây thư mục dự án:</p>
+<pre class="code diagram"><code>/home/ubuntu/xiaozhi-server/
+├── docker-compose.yml        # định nghĩa 5 container (full mode + MCP access point)
+├── Dockerfile-web-i18n       # build console tiếng Anh
+├── .env                      # mật khẩu (quyền 600)
+├── data/.config.yaml         # cấu hình tối thiểu của server Python
+├── models/SenseVoiceSmall/   # mô hình ASR FunASR (không dùng cho tiếng Việt)
+├── music/                    # nhạc cho plugin play_music (trống)
+├── mcp-endpoint/data/        # khóa bí mật của MCP access point (file root, quyền 600)
+├── mysql/data/               # dữ liệu MySQL
+├── uploadfile/               # firmware OTA, file tải lên
+├── src/                      # mã nguồn xiaozhi-esp32-server (đã vá)
+├── patches/                  # mọi chỉnh sửa mã nguồn, dạng .patch
+├── backups/                  # sao lưu DB và cấu hình
+├── english-only.sql          # script dịch tên model trong DB
+└── docs/                     # tài liệu (file này)</code></pre>
+<p>Mã nguồn MCP access point nằm riêng ở <code>/home/ubuntu/mcp-endpoint-server</code> (bản git <code>0f9302f</code>), xem <a href="#310-công-cụ-mcp-của-robot-và-plugin-của-server">mục 3.10</a>.</p>
+<h3 id="34-mạng-tên-miền-caddy">3.4 Mạng, tên miền, Caddy</h3>
+<p><strong>Mạng Docker:</strong></p>
+<ul><li>
+<strong><code>xiaozhi-server_default</code></strong>: mạng nội bộ của 5 container. MySQL và Redis <strong>chỉ</strong> nằm ở đây, không mở cổng ra ngoài.
+</li><li>
+<strong><code>sky-rooms_default</code></strong> (external): server và web tham gia thêm mạng này để Caddy gọi được bằng tên container.
+</li><li>
+Các cổng 8000, 8002, 8003 và 8004 chỉ mở trên <strong><code>127.0.0.1</code></strong> của VM. Từ Internet chỉ vào được qua Caddy (80/443).
+</li></ul>
+<p><strong>Định tuyến Caddy:</strong></p>
+<div class="tw"><table><thead><tr><th>Tên miền / đường dẫn</th><th>Đích</th><th>Mục đích</th></tr></thead><tbody>
+<tr><td><code>xiaozhi.pinkgarden.dev/xiaozhi/v1/*</code></td><td><code>xiaozhi-esp32-server:8000</code></td><td>WebSocket thoại của robot</td></tr>
+<tr><td><code>xiaozhi.pinkgarden.dev/xiaozhi/ota/*</code></td><td><code>xiaozhi-esp32-server-web:8002</code></td><td>OTA và kích hoạt (manager-api)</td></tr>
+<tr><td><code>xiaozhi.pinkgarden.dev/mcp_endpoint/*</code></td><td><code>mcp-endpoint-server:8004</code></td><td>MCP access point: nối tool MCP bên ngoài vào agent</td></tr>
+<tr><td><code>xiaozhi.pinkgarden.dev</code> (còn lại)</td><td><code>xiaozhi-esp32-server:8003</code></td><td>HTTP của server: vision explain, MCP vision</td></tr>
+<tr><td><code>console.pinkgarden.dev</code></td><td><code>xiaozhi-esp32-server-web:8002</code></td><td>Console: giao diện và API</td></tr>
+</tbody></table></div>
+<p>File cấu hình Caddy: <code>/home/ubuntu/sky-rooms/deploy/Caddyfile</code> (thuộc dự án sky-rooms, Caddy cũng phục vụ trang booking). Caddy chạy với <code>admin off</code>, nên muốn áp cấu hình mới phải <strong>restart container</strong> <code>sky-rooms-caddy-1</code> (mất kết nối khoảng 1–2 giây). Trước khi restart, kiểm tra cú pháp:</p>
+<pre class="code"><code class="lang-bash">docker cp /home/ubuntu/sky-rooms/deploy/Caddyfile sky-rooms-caddy-1:/tmp/Caddyfile.new
+docker exec sky-rooms-caddy-1 caddy validate --config /tmp/Caddyfile.new --adapter caddyfile
+docker restart sky-rooms-caddy-1</code></pre>
+<blockquote><strong>Lưu ý (06/12):</strong> file Caddyfile trên đĩa từng bị ghi đè bằng bản cũ <strong>không có</strong> các khối <code>xiaozhi.pinkgarden.dev</code> và <code>console.pinkgarden.dev</code>. Caddy vẫn chạy được chỉ nhờ còn giữ bản cũ trong bộ nhớ; nếu restart lúc đó, robot và console sẽ mất kết nối. Đã thêm lại các khối này (bản trước khi sửa: <code>Caddyfile.bak-20261206-*-before-xiaozhi-restore</code>). Khi dự án sky-rooms deploy lại, cần kiểm tra file còn giữ các khối xiaozhi.</blockquote>
+<p>Caddy tự xin và gia hạn chứng chỉ <strong>Let's Encrypt</strong>. Robot luôn nói chuyện qua kết nối mã hóa TLS (<code>https://</code>, <code>wss://</code>).</p>
+<p>Các tham số địa chỉ trong DB (<code>sys_params</code>):</p>
+<ul><li>
+<code>server.websocket</code> = <code>wss://xiaozhi.pinkgarden.dev/xiaozhi/v1/</code>
+</li><li>
+<code>server.ota</code> = <code>https://xiaozhi.pinkgarden.dev/xiaozhi/ota/</code>
+</li><li>
+<code>server.fronted_url</code> = <code>https://console.pinkgarden.dev</code>
+</li><li>
+<code>server.mcp_endpoint</code> = <code>https://xiaozhi.pinkgarden.dev/mcp_endpoint/health?key=&lt;khóa bí mật&gt;</code> (từ 06/12)
+</li></ul>
+<h3 id="35-các-container">3.5 Các container</h3>
+<p><strong>① <code>xiaozhi-esp32-server</code>: lõi hội thoại (Python)</strong></p>
+<ul><li>
+Image <code>local/xiaozhi-esp32-server:server</code>, build từ <code>src/Dockerfile-server</code> và có các patch ở mục 3.13.
+</li><li>
+Cổng 8000 (WebSocket) và 8003 (HTTP).
+</li><li>
+Volume: <code>./data</code>, <code>./models/SenseVoiceSmall/model.pt</code>, <code>./music</code>.
+</li><li>
+<code>data/.config.yaml</code> chỉ có vài dòng: cổng, địa chỉ manager-api và secret. Mọi cấu hình khác lấy từ console.
+</li></ul>
+<pre class="code"><code class="lang-yaml">server:
+  ip: 0.0.0.0
+  port: 8000
+  http_port: 8003
+  vision_explain: https://xiaozhi.pinkgarden.dev/mcp/vision/explain
+manager-api:
+  url: http://xiaozhi-esp32-server-web:8002/xiaozhi
+  secret: &lt;server.secret – không ghi ở đây&gt;
+prompt_template: agent-base-prompt.txt</code></pre>
+<p><strong>② <code>xiaozhi-esp32-server-web</code>: console + manager-api</strong></p>
+<ul><li>
+Image <code>local/xiaozhi-esp32-server:web-i18n</code>.
+</li><li>
+Chứa <strong>nginx</strong> (phục vụ giao diện Vue) và <strong>manager-api</strong> (Java), cổng 8002.
+</li><li>
+<code>Dockerfile-web-i18n</code> dùng 2 bước:
+<ol><li>
+<code>node:18</code> build lại <code>manager-web</code> đã dịch tiếng Anh.
+</li><li>
+Chép đè lên image gốc <code>web-upstream-20261015</code>.
+</li></ol>
+</li><li>
+Volume <code>./uploadfile</code>.
+</li><li>
+Các nhóm API chính (prefix <code>/xiaozhi</code>):
+<ul><li>
+<code>/ota/</code>: cho robot;
+</li><li>
+<code>/config/server-base</code>, <code>/config/agent-models</code>: cho server Python, xác thực bằng <code>server.secret</code>;
+</li><li>
+<code>/agent/*</code>, <code>/device/*</code>, <code>/models/*</code>, <code>/ttsVoice/*</code>: cho console;
+</li><li>
+<code>/agent/chat-history/report</code>: nhận lịch sử chat.
+</li></ul>
+</li></ul>
+<p><strong>③ <code>xiaozhi-esp32-server-db</code>: MySQL 8.4</strong></p>
+<ul><li>
+Bảng mã <code>utf8mb4</code>, để tiếng Việt lưu đúng.
+</li><li>
+Dữ liệu ở <code>./mysql/data</code>.
+</li><li>
+Cấu trúc bảng do <strong>Liquibase</strong> trong manager-api tự tạo và nâng cấp.
+</li></ul>
+<p><strong>④ <code>xiaozhi-esp32-server-redis</code>: Redis 8.0</strong></p>
+<ul><li>
+Bộ nhớ đệm, không lưu xuống đĩa.
+</li><li>
+Chứa: cache cấu hình model/agent, mã kích hoạt, phiên đăng nhập console.
+</li></ul>
+<p><strong>⑤ <code>mcp-endpoint-server</code>: MCP access point (thêm 06/12)</strong></p>
+<ul><li>
+Image <code>local/mcp-endpoint-server:latest</code> (= tag <code>0f9302f</code>), build từ mã nguồn <a href="https://github.com/xinnan-tech/mcp-endpoint-server">xinnan-tech/mcp-endpoint-server</a> ở <code>/home/ubuntu/mcp-endpoint-server</code>. Python FastAPI, khoảng 1.700 dòng, MIT.
+</li><li>
+Cổng 8004, chỉ trong VM; ra ngoài qua Caddy ở đường dẫn <code>/mcp_endpoint/*</code>.
+</li><li>
+Volume <code>./mcp-endpoint/data</code>: file <code>.mcp-endpoint-server.cfg</code> chứa <strong>khóa bí mật 32 ký tự</strong>, tự sinh ở lần chạy đầu.
+</li><li>
+Không có DB: chỉ giữ các kết nối WebSocket trong bộ nhớ và chuyển tiếp tin nhắn. Chi tiết ở <a href="#310-công-cụ-mcp-của-robot-và-plugin-của-server">mục 3.10</a>.
+</li></ul>
+<h3 id="36-bên-trong-xiaozhi-server-các-file-quan-trọng">3.6 Bên trong xiaozhi-server: các file quan trọng</h3>
+<div class="tw"><table><thead><tr><th>Đường dẫn (<code>src/main/xiaozhi-server/</code>)</th><th>Vai trò</th></tr></thead><tbody>
+<tr><td><code>app.py</code></td><td>Điểm khởi đầu: nạp config, chạy WebSocket server (8000) và HTTP server (8003)</td></tr>
+<tr><td><code>core/websocket_server.py</code></td><td>Nhận kết nối, kiểm tra token, tạo <strong>một <code>ConnectionHandler</code> cho mỗi robot</strong></td></tr>
+<tr><td><code>core/connection.py</code></td><td><strong>Trái tim</strong>: vòng đời phiên, nạp cấu hình riêng, hàm <code>chat()</code>, gọi tool, timeout, lưu lịch sử</td></tr>
+<tr><td><code>core/handle/textMessageProcessor.py</code></td><td>Phân loại message JSON theo <code>type</code> (<code>hello</code>, <code>listen</code>, <code>abort</code>, <code>mcp</code>…)</td></tr>
+<tr><td><code>core/handle/receiveAudioHandle.py</code></td><td>Nhận Opus → PCM → VAD → khi nói xong thì gọi ASR</td></tr>
+<tr><td><code>core/handle/sendAudioHandle.py</code></td><td>Gửi <code>tts start/sentence_start/stop</code>, biểu cảm và gói Opus xuống robot</td></tr>
+<tr><td><code>core/providers/</code></td><td>Các "nhà cung cấp" AI (mục 3.7)</td></tr>
+<tr><td><code>core/utils/</code></td><td>Tiện ích: chuyển đổi âm thanh, cắt câu, factory tạo provider, <strong>bộ lọc câu ảo giác của ASR</strong> (<code>asr_hallucination.py</code>, tự viết)</td></tr>
+<tr><td><code>plugins_func/functions/</code></td><td>Plugin (tool) chạy trên server</td></tr>
+<tr><td><code>plugins_func/register.py</code></td><td>Bộ đăng ký tool: <code>@register_function</code></td></tr>
+<tr><td><code>agent-base-prompt.txt</code></td><td>Khung <strong>system prompt</strong>, có các biến <code>{{language}}</code>, giờ, vị trí…</td></tr>
+<tr><td><code>config/</code></td><td>Logger, đọc cấu hình từ file hoặc manager-api</td></tr>
+</tbody></table></div>
+<p>Luồng gọi hàm khi có một câu nói:</p>
+<pre class="code diagram"><code>websocket_server ─▶ ConnectionHandler.handle_connection
+   └─ _route_message
+        ├─ text  ─▶ textMessageProcessor ─▶ helloHandle / listen / abort / mcp …
+        └─ bytes ─▶ receiveAudioHandle
+                      ├─ decode Opus → PCM
+                      ├─ vad.is_vad()  (Silero)
+                      └─ nói xong ─▶ asr.speech_to_text()  ─▶ startToChat()
+                                                                 └─ connection.chat(text)
+                                                                      ├─ llm.response_with_functions()  (stream)
+                                                                      ├─ tool_calls ─▶ plugin / MCP robot ─▶ chat() lần 2
+                                                                      └─ từng câu ─▶ tts.text_to_speak()
+                                                                                     └─ sendAudioHandle ─▶ robot</code></pre>
+<h3 id="37-kiến-trúc-provider-thay-ai-như-thay-pin">3.7 Kiến trúc "provider": thay AI như thay pin</h3>
+<p>Mỗi loại AI là một thư mục trong <code>core/providers/</code>. Mỗi file <code>.py</code> trong đó là một nhà cung cấp:</p>
+<div class="tw"><table><thead><tr><th>Loại</th><th>Thư mục</th><th>Ví dụ provider có sẵn</th></tr></thead><tbody>
+<tr><td>VAD</td><td><code>vad/</code></td><td><code>silero</code></td></tr>
+<tr><td>ASR</td><td><code>asr/</code></td><td><code>openai</code> (dùng cho Groq), <code>fun_local</code>, <code>doubao</code>, <code>tencent</code>, <code>aliyun</code>, <code>sherpa_onnx_local</code>, <code>vosk</code>…</td></tr>
+<tr><td>LLM</td><td><code>llm/</code></td><td><code>openai</code> (mọi API tương thích OpenAI: Groq, NVIDIA, DeepSeek…), <code>gemini</code>, <code>ollama</code>, <code>dify</code>, <code>coze</code>…</td></tr>
+<tr><td>TTS</td><td><code>tts/</code></td><td><code>edge</code>, <strong><code>azure</code> (tự viết)</strong>, <code>openai</code>, <code>doubao</code>, <code>aliyun</code>, <code>minimax</code>, <code>fishspeech</code>, <code>gpt_sovits</code>, <code>custom</code>…</td></tr>
+<tr><td>Memory</td><td><code>memory/</code></td><td><code>nomem</code>, <code>mem_local_short</code>, <code>mem_report_only</code>, <code>mem0ai</code>, <code>powermem</code></td></tr>
+<tr><td>Intent</td><td><code>intent/</code></td><td><code>function_call</code>, <code>intent_llm</code>, <code>nointent</code></td></tr>
+<tr><td>VLLM</td><td><code>vllm/</code></td><td><code>openai</code> (Zhipu GLM-4V, Qwen-VL…)</td></tr>
+</tbody></table></div>
+<p><strong>Cách server chọn provider:</strong></p>
+<ol><li>
+Cấu hình của agent có trường <code>type</code>, ví dụ <code>&quot;type&quot;: &quot;azure&quot;</code>.
+</li><li>
+Hàm <code>create_instance(type)</code> trong <code>core/utils/tts.py</code> sẽ nạp file <code>core/providers/tts/azure.py</code> và tạo lớp <code>TTSProvider</code> trong đó.
+</li><li>
+Mọi provider cùng loại đều kế thừa một lớp cha, ví dụ <code>TTSProviderBase</code>. Lớp cha lo phần chung (hàng đợi, cắt câu, thử lại, chuyển Opus). Provider chỉ cần viết hàm cốt lõi, ví dụ <code>text_to_speak(text, output_file)</code>.
+</li></ol>
+<h3 id="38-cấu-hình-đi-từ-console-đến-server">3.8 Cấu hình đi từ console đến server</h3>
+<pre class="code diagram"><code> Console (trình duyệt) ──lưu──▶ manager-api ──ghi──▶ MySQL
+                                     └──cache──▶ Redis (model:*, agent*, *config*, *voice*)
+
+ Robot kết nối ─▶ xiaozhi-server ──POST /xiaozhi/config/agent-models {macAddress,…}──▶ manager-api
+                                   (Authorization: Bearer server.secret)        mất khoảng 50 ms
+                     ◀── JSON: VAD/ASR/LLM/SLM/TTS/Memory/Intent/VLLM + prompt + giọng + plugin</code></pre>
+<p>Cần nhớ:</p>
+<ol><li>
+<strong>Đổi trong console sẽ có hiệu lực từ phiên kế tiếp</strong>, tức lần robot kết nối lại. Phiên đang chạy không đổi.
+</li><li>
+Nếu sửa thẳng trong MySQL (không qua console), phải <strong>xóa cache Redis</strong> (mục 3.17).
+</li><li>
+Giọng chọn cho agent (<code>tts_voice_id</code>) được gửi xuống dưới tên <code>private_voice</code> và đè lên giọng mặc định của model TTS.
+</li><li>
+Tham số chung (<code>sys_params</code>: timeout, log, từ đánh thức…) được server lấy một lần lúc khởi động.
+</li></ol>
+<h3 id="39-các-module-ai-đang-dùng">3.9 Các module AI đang dùng</h3>
+<p>Cấu hình của agent <strong><code>TamAgent</code></strong>, gắn với robot <code>7c:4f:ad:ba:ee:64</code>:</p>
+<div class="tw"><table><thead><tr><th>Loại</th><th>ID cấu hình</th><th><code>type</code></th><th>Endpoint / model</th><th>Ghi chú</th></tr></thead><tbody>
+<tr><td>VAD</td><td><code>VAD_SileroVAD</code></td><td>silero</td><td>Chạy cục bộ trên VM</td><td><code>threshold 0.5</code>, im lặng <code>700 ms</code></td></tr>
+<tr><td>ASR</td><td><code>ASR_GroqASR</code></td><td>openai</td><td><code>api.groq.com/openai/v1/audio/transcriptions</code> · <code>whisper-large-v3-turbo</code></td><td><code>language=vi</code></td></tr>
+<tr><td>LLM (<strong>đang dùng</strong>)</td><td><code>LLM_ClaudeHaiku</code></td><td>openai</td><td><code>api.vilao.ai/v1</code> · <code>occ/claude-haiku-5-5</code></td><td>Gateway bên thứ ba, OpenAI-compatible; khoảng 1–2 s đến chữ đầu; function calling OK</td></tr>
+<tr><td>LLM (dự phòng)</td><td><code>LLM_GroqLLM</code></td><td>openai</td><td><code>api.groq.com/openai/v1</code> · <code>openai/gpt-oss-120b</code></td><td>Free tier 8.000 token/phút</td></tr>
+<tr><td>LLM (chưa dùng)</td><td><code>LLM_ClaudeLLM</code></td><td><strong>claude</strong></td><td>API Anthropic trực tiếp (SDK chính thức) · <code>claude-opus-5-5</code></td><td>Đang tắt; cần Anthropic API key. Provider <code>core/providers/llm/claude/claude.py</code></td></tr>
+<tr><td>SLM</td><td><code>LLM_GeminiLLM</code></td><td>gemini</td><td><code>gemini-3.5-flash-lite</code></td><td>Tác vụ nền: tóm tắt, đặt tiêu đề lịch sử</td></tr>
+<tr><td>TTS (<strong>đang dùng</strong>)</td><td><code>TTS_AzureTTS</code></td><td>azure</td><td><code>eastus.tts.speech.microsoft.com</code> · gói <strong>Free F0</strong></td><td>giọng <code>vi-VN-HoaiMyNeural</code>, khoảng 0,8 s mỗi câu</td></tr>
+<tr><td>TTS (dự phòng)</td><td><code>TTS_EdgeTTS</code></td><td>edge</td><td>Endpoint không chính thức của Edge</td><td>giọng tiếng Việt chậm, hay lỗi, không dùng nữa</td></tr>
+<tr><td>Intent</td><td><code>Intent_function_call</code></td><td>function_call</td><td>Dùng chính LLM</td><td></td></tr>
+<tr><td>Memory</td><td><code>Memory_mem_report_only</code></td><td>mem_report_only</td><td></td><td>Chỉ lưu lịch sử</td></tr>
+<tr><td>VLLM</td><td><code>VLLM_ChatGLMVLLM</code></td><td>openai</td><td><code>open.bigmodel.cn</code> · <code>glm-4v-flash</code></td><td>Khi robot có camera</td></tr>
+</tbody></table></div>
+<p><strong>Vì sao chọn những dịch vụ này?</strong></p>
+<ul><li>
+<strong>FunASR SenseVoice</strong> (có sẵn, chạy cục bộ) <strong>không hỗ trợ tiếng Việt</strong>: chỉ có zh, en, yue, ja, ko. Vì vậy dùng <strong>Groq Whisper</strong>.
+</li><li>
+<strong>Groq</strong> chạy model trên chip LPU, rất nhanh. LLM trả lời nhanh hơn Gemini free tier (giới hạn 5 lượt/phút).
+</li><li>
+<strong>Edge TTS</strong> miễn phí nhưng giọng tiếng Việt rất chậm và hay lỗi. <strong>Azure AI Speech</strong> dùng cùng giọng HoaiMy, có SLA, gói F0 miễn phí 500.000 ký tự mỗi tháng.
+</li></ul>
+<p><strong>Giọng đã thêm</strong> (<code>ai_tts_voice</code>):</p>
+<div class="tw"><table><thead><tr><th>ID</th><th>Model</th><th>Giọng</th></tr></thead><tbody>
+<tr><td>2129000000000000001</td><td>Edge</td><td>HoaiMy (VN, nữ)</td></tr>
+<tr><td>2129000000000000002</td><td>Edge</td><td>NamMinh (VN, nam)</td></tr>
+<tr><td>2129000000000000011</td><td>Azure</td><td>HoaiMy (VN, nữ): <strong>đang dùng</strong></td></tr>
+<tr><td>2129000000000000012</td><td>Azure</td><td>NamMinh (VN, nam)</td></tr>
+<tr><td>2129000000000000013</td><td>Azure</td><td>Aria (US, nữ)</td></tr>
+</tbody></table></div>
+<h3 id="310-công-cụ-mcp-của-robot-và-plugin-của-server">3.10 Công cụ: MCP của robot và plugin của server</h3>
+<p>LLM nhìn thấy <strong>một danh sách tool chung</strong>, gộp từ hai nguồn:</p>
+<p><strong>Tool của robot (MCP, 16 tool):</strong> xem <a href="#212-robot-là-một-mcp-server">mục 2.12</a>. Server chỉ chuyển tiếp lời gọi xuống robot.</p>
+<p><strong>Plugin của server</strong> (bật cho agent trong bảng <code>ai_agent_plugin_mapping</code>):</p>
+<div class="tw"><table><thead><tr><th>Plugin</th><th>File</th><th>Ghi chú</th></tr></thead><tbody>
+<tr><td>Thời tiết</td><td><code>plugins_func/functions/get_weather.py</code></td><td>QWeather. Thành phố mặc định vẫn là <strong>广州 (Quảng Châu)</strong></td></tr>
+<tr><td>Tin tức</td><td><code>get_news_from_newsnow.py</code></td><td>Nguồn tin Trung Quốc</td></tr>
+<tr><td>Nhạc</td><td><code>play_music.py</code></td><td>Phát file trong <code>./music</code> (đang trống)</td></tr>
+</tbody></table></div>
+<p>Ngoài ra còn các tool nội bộ luôn có: <code>get_time</code>, <code>get_lunar</code> (âm lịch), <code>handle_exit_intent</code> (kết thúc hội thoại), <code>change_role</code>…</p>
+<h4 id="mcp-access-point-nối-tool-của-bạn-vào-agent-bật-từ-0612">MCP access point: nối tool của bạn vào agent (bật từ 06/12)</h4>
+<p>Đây là nguồn tool <strong>thứ ba</strong>. Bạn viết một MCP server bất kỳ (Python, Node…), chạy ở <strong>bất cứ đâu có Internet</strong> (laptop, máy ở nhà, VM khác), và nó tự nối vào agent. Không cần sửa code xiaozhi, không cần build lại image.</p>
+<p><strong>Cách các bên nối với nhau:</strong></p>
+<pre class="code diagram"><code>MCP server của bạn ──(stdio)── mcp_pipe.py ──wss──▶ /mcp_endpoint/mcp/?token=…   ┐
+  (ví dụ calculator.py, chạy trên laptop)                                        │  mcp-endpoint-server
+                                                                                 │  (chuyển tiếp theo agent)
+xiaozhi-server  ──────────────────────────wss──▶ /mcp_endpoint/call/?token=… ◀──┘
+  (mỗi khi robot kết nối)          manager-api cũng gọi /call/ để liệt kê tool cho console</code></pre>
+<ul><li>
+<strong>Token</strong> gắn với từng agent: là <code>{&quot;agentId&quot;: md5(id agent)}</code> được mã hóa AES bằng khóa bí mật. Ai có địa chỉ chứa token đều nối được tool vào agent đó, nên <strong>giữ kín địa chỉ này</strong>.
+</li><li>
+Khi robot kết nối, xiaozhi-server nhận địa chỉ <code>/call/</code> từ manager-api (trường <code>mcp_endpoint</code> trong cấu hình agent), hỏi danh sách tool qua đó, rồi gộp vào danh sách tool cho LLM như tool của robot.
+</li><li>
+Tool mới có hiệu lực từ <strong>phiên kết nối tiếp theo</strong> của robot.
+</li></ul>
+<p><strong>Đã cấu hình:</strong></p>
+<ol><li>
+Container <code>mcp-endpoint-server</code> (mục 3.5 ⑤) và route Caddy <code>/mcp_endpoint/*</code> (mục 3.4).
+</li><li>
+<code>sys_params</code>: <code>server.mcp_endpoint</code> = <code>https://xiaozhi.pinkgarden.dev/mcp_endpoint/health?key=…</code>. Dùng địa chỉ <strong>công khai</strong> (không dùng IP nội bộ <code>172.x</code> như hướng dẫn gốc) vì manager-api tạo địa chỉ cho agent từ chính URL này, và tool bên ngoài phải tới được nó.
+</li><li>
+<code>sys_params</code> <code>system-web.menu</code>: bật <code>features.mcpAccessPoint.enabled = true</code> (trong console: Params Dictionary → System Function Config → MCP access point).
+</li></ol>
+<p><strong>Lấy địa chỉ cho agent:</strong> Console → Agents → TamAgent → <strong>Config Role</strong> → nút <strong>Edit Functions</strong> (cạnh Intent Recognition) → cuối hộp thoại có mục <strong>MCP access point</strong> với địa chỉ dạng <code>wss://xiaozhi.pinkgarden.dev/mcp_endpoint/mcp/?token=…</code>.</p>
+<p><strong>Thử với công cụ máy tính mẫu (chạy trên laptop):</strong></p>
+<pre class="code"><code class="lang-bash">git clone https://github.com/78/mcp-calculator.git
+cd mcp-calculator
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+export MCP_ENDPOINT=&#x27;wss://xiaozhi.pinkgarden.dev/mcp_endpoint/mcp/?token=...&#x27;   # dán địa chỉ từ console
+python mcp_pipe.py calculator.py</code></pre>
+<p>Sau đó trong hộp thoại Edit Functions bấm làm mới trạng thái MCP: danh sách tool sẽ có <code>calculator</code>. Tắt robot rồi bật lại (hoặc đợi phiên mới), hỏi <em>"123 nhân 456 bằng mấy?"</em>; log server sẽ có <code>Executing tool: calculator</code>.</p>
+<p><strong>Tự viết tool:</strong> dùng thư viện <code>fastmcp</code>, mỗi hàm Python gắn <code>@mcp.tool()</code> là một tool; docstring chính là mô tả để LLM biết khi nào gọi. Viết mô tả bằng tiếng Việt hoặc tiếng Anh đều được. Chạy bằng <code>mcp_pipe.py</code> như trên. Nhiều tool có thể khai báo trong <code>mcp_config.json</code> để một tiến trình chạy hết.</p>
+<p><strong>Lưu ý an toàn:</strong></p>
+<ul><li>
+Tool chạy trên máy của bạn với quyền của bạn. LLM quyết định tham số, và lời nói của người dùng có thể dẫn LLM gọi tool theo cách không mong muốn. Ví dụ <code>calculator.py</code> mẫu dùng <code>eval()</code>, chỉ nên chạy để thử, không để chạy lâu dài.
+</li><li>
+Không viết tool có thể xóa file, gửi tiền, mở cửa… mà không có bước xác nhận.
+</li></ul>
+<h3 id="311-cơ-sở-dữ-liệu-mysql">3.11 Cơ sở dữ liệu MySQL</h3>
+<p>Database <code>xiaozhi_esp32_server</code>, gồm 30 bảng. Các bảng quan trọng:</p>
+<div class="tw"><table><thead><tr><th>Bảng</th><th>Nội dung</th></tr></thead><tbody>
+<tr><td><code>ai_agent</code></td><td>Agent: prompt, ngôn ngữ, các model đã chọn, giọng, <code>chat_history_conf</code></td></tr>
+<tr><td><code>ai_device</code></td><td>Robot: MAC, board, phiên bản firmware, <code>agent_id</code>, lần kết nối cuối</td></tr>
+<tr><td><code>ai_model_provider</code></td><td><strong>Khuôn</strong> cho từng loại provider: các ô nhập hiện trên console</td></tr>
+<tr><td><code>ai_model_config</code></td><td><strong>Bản cấu hình cụ thể</strong>: <code>config_json</code> chứa type, url, model, api_key</td></tr>
+<tr><td><code>ai_tts_voice</code></td><td>Danh sách giọng của từng model TTS</td></tr>
+<tr><td><code>ai_agent_plugin_mapping</code></td><td>Plugin nào bật cho agent nào, kèm tham số</td></tr>
+<tr><td><code>ai_agent_chat_history</code> / <code>_audio</code> / <code>_title</code></td><td>Lịch sử chat (khoảng 185 dòng), âm thanh, tiêu đề</td></tr>
+<tr><td><code>ai_ota</code></td><td>Firmware để OTA</td></tr>
+<tr><td><code>sys_params</code></td><td>Tham số hệ thống (URL, timeout, log, secret…)</td></tr>
+<tr><td><code>sys_user</code>, <code>sys_user_token</code></td><td>Tài khoản console (đã tắt đăng ký mới)</td></tr>
+</tbody></table></div>
+<pre class="code diagram"><code>ai_device.agent_id ──▶ ai_agent ──┬─▶ ai_model_config (asr/llm/slm/tts/…) ──▶ ai_model_provider (khuôn)
+                                  ├─▶ ai_tts_voice (tts_voice_id)
+                                  └─▶ ai_agent_plugin_mapping ──▶ plugin</code></pre>
+<h3 id="312-tùy-biến-được-gì-3-cấp-độ">3.12 Tùy biến được gì: 3 cấp độ</h3>
+<p><strong>Cấp 1: không cần code (trên console)</strong></p>
+<div class="tw"><table><thead><tr><th>Muốn</th><th>Ở đâu trong console</th></tr></thead><tbody>
+<tr><td>Đổi tính cách, cách xưng hô, ngôn ngữ trả lời</td><td>Agents → <em>Configure role</em> → System prompt, <strong>Language</strong> (ô này quyết định ngôn ngữ robot trả lời, vì nó được điền vào <code>{{language}}</code> trong khung prompt)</td></tr>
+<tr><td>Đổi AI nghe/nghĩ/đọc</td><td>Agents → chọn ASR / LLM / TTS</td></tr>
+<tr><td>Đổi giọng đọc, tốc độ, âm lượng</td><td>Agents → Voice; Models → TTS</td></tr>
+<tr><td>Thêm API key, đổi model</td><td>Models → chọn loại → Edit</td></tr>
+<tr><td>Bật/tắt plugin, đổi thành phố thời tiết</td><td>Agents → Edit functions</td></tr>
+<tr><td>Từ đánh thức, lời chào, thời gian tự ngắt</td><td>Params (<code>sys_params</code>)</td></tr>
+<tr><td>Tải firmware OTA</td><td>OTA management</td></tr>
+<tr><td>Xem lịch sử trò chuyện</td><td>Agents → Chat history</td></tr>
+</tbody></table></div>
+<p><strong>Cấp 2: sửa ít code Python</strong> (rồi build lại image, xem mục 3.17)</p>
+<p><em>Ví dụ A: thêm một tool chạy trên server.</em> Tạo file <code>plugins_func/functions/get_usd_rate.py</code>:</p>
+<pre class="code"><code class="lang-python">import requests
+from plugins_func.register import register_function, ToolType, ActionResponse, Action
+
+desc = {
+    &quot;type&quot;: &quot;function&quot;,
+    &quot;function&quot;: {
+        &quot;name&quot;: &quot;get_usd_rate&quot;,
+        &quot;description&quot;: &quot;Lấy tỷ giá USD/VND hiện tại. Dùng khi người dùng hỏi giá đô la.&quot;,
+        &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {}, &quot;required&quot;: []},
+    },
+}
+
+@register_function(&quot;get_usd_rate&quot;, desc, ToolType.WAIT)
+def get_usd_rate():
+    rate = requests.get(&quot;https://open.er-api.com/v6/latest/USD&quot;, timeout=5).json()[&quot;rates&quot;][&quot;VND&quot;]
+    # REQLLM: đưa kết quả cho LLM để nó nói thành câu tự nhiên
+    return ActionResponse(Action.REQLLM, f&quot;1 USD = {rate:,.0f} VND&quot;, None)</code></pre>
+<p>Sau đó khai báo plugin trong <code>ai_model_provider</code> (loại Plugin) để nó hiện trên console, hoặc thêm vào danh sách function của agent.</p>
+<ul><li>
+<code>ToolType.WAIT</code>: chờ hàm chạy xong.
+</li><li>
+<code>Action.REQLLM</code>: gửi kết quả cho LLM diễn đạt.
+</li><li>
+<code>Action.RESPONSE</code>: đọc thẳng kết quả.
+</li></ul>
+<p><em>Ví dụ B: thêm nhà cung cấp AI mới.</em> File <code>core/providers/tts/azure.py</code> được viết theo đúng cách này:</p>
+<ol><li>
+Viết lớp <code>TTSProvider(TTSProviderBase)</code> với hàm <code>text_to_speak</code>.
+</li><li>
+Thêm dòng <code>ai_model_provider</code> (khuôn ô nhập) và <code>ai_model_config</code> (bản cấu hình) trong DB.
+</li><li>
+Chọn nó trong console.
+</li></ol>
+<p><em>Ví dụ C: sửa khung prompt chung.</em> Sửa <code>agent-base-prompt.txt</code>, ví dụ phần chỉ thị ngôn ngữ, quy tắc dùng tool, cách xưng hô mặc định.</p>
+<p><strong>Cấp 3: sửa sâu</strong></p>
+<ul><li>
+Đổi luồng hội thoại, ví dụ cho phép ngắt lời, đổi cách cắt câu: <code>core/connection.py</code>, <code>core/handle/*</code>.
+</li><li>
+Thêm API hay màn hình mới cho console: <code>manager-api</code> (Java) và <code>manager-web</code> (Vue).
+</li><li>
+Hỗ trợ giao thức MQTT + UDP cho nhiều robot: triển khai thêm <strong>MQTT gateway</strong> của dự án.
+</li><li>
+Chạy ASR, LLM hoặc TTS <strong>cục bộ</strong> trên VM để không phụ thuộc cloud: ví dụ Ollama, sherpa-onnx, Piper. VM 2 vCPU ARM thì sẽ chậm.
+</li></ul>
+<h3 id="313-các-tùy-biến-đã-làm-patches">3.13 Các tùy biến đã làm (patches)</h3>
+<p>Mọi thay đổi mã nguồn đều được lưu thành patch trong <code>patches/</code> để áp lại được khi nâng cấp:</p>
+<div class="tw"><table><thead><tr><th>Patch</th><th>Phạm vi</th><th>Nội dung</th></tr></thead><tbody>
+<tr><td><code>web-i18n-en.patch</code></td><td>manager-web (Vue)</td><td>Dịch các chữ tiếng Trung còn sót trên console; mặc định tiếng Anh</td></tr>
+<tr><td><code>server-logs-en.patch</code></td><td>xiaozhi-server</td><td>Dịch log và thông báo sang tiếng Anh</td></tr>
+<tr><td><code>server-gemini-fix.patch</code></td><td><code>core/providers/llm/gemini/gemini.py</code></td><td>Lọc JSON Schema của tool MCP (bỏ <code>minimum</code>/<code>maximum</code>/<code>default</code>…, đổi <code>type</code> dạng mảng thành <code>nullable</code>) để thư viện Gemini không từ chối</td></tr>
+<tr><td><code>server-asr-language.patch</code></td><td><code>core/providers/asr/openai.py</code></td><td>Thêm tham số <code>language</code> (ví dụ <code>vi</code>) cho ASR kiểu OpenAI/Groq; thêm timeout và thông báo lỗi rõ hơn</td></tr>
+<tr><td><code>server-azure-tts.patch</code></td><td><code>core/providers/tts/azure.py</code> (mới)</td><td>Provider Azure AI Speech, tự chuẩn hóa region ("East US" → <code>eastus</code>)</td></tr>
+<tr><td><code>server-claude-llm.patch</code></td><td><code>core/providers/llm/claude/claude.py</code> (mới)</td><td>Provider Claude dùng SDK <code>anthropic</code> chính thức: chuyển lịch sử dạng OpenAI sang Messages API, stream chữ, gọi tool, xử lý thinking (<code>drop_block</code>) và refusal fallback. Chưa dùng vì chưa có Anthropic key</td></tr>
+<tr><td><code>server-asr-hallucination-filter.patch</code></td><td><code>core/providers/asr/base.py</code>, <code>core/utils/asr_hallucination.py</code> (mới)</td><td>Bỏ qua các câu Whisper hay "bịa" khi gặp tiếng ồn (lời chào cuối video YouTube, "đăng ký kênh", "thanks for watching"…), để chúng không tới LLM và không làm robot tự tắt. Thêm câu mới vào <code>HALLUCINATION_PHRASES</code></td></tr>
+<tr><td><code>server-prompt-vi.patch</code></td><td><code>agent-base-prompt.txt</code></td><td>Bỏ các câu mẫu tiếng Anh cứng ("Goodbye", "Hi there", "I'm here"…). Lời tạm biệt viết theo <code>{{language}}</code>. Khi ngôn ngữ là Vietnamese thì dùng ví dụ tiếng Việt. Thêm quy tắc "cảm ơn" không phải là lời tạm biệt</td></tr>
+</tbody></table></div>
+<p>Các thay đổi <strong>chỉ trong dữ liệu</strong>, không có patch:</p>
+<ul><li>
+Ô <code>language</code> cho ASR.
+</li><li>
+Provider và model Azure.
+</li><li>
+Model <code>LLM_GroqLLM</code>.
+</li><li>
+Agent dùng LLM <code>LLM_ClaudeHaiku</code> (do người dùng tạo trong console: Claude Haiku 5.5 qua vilao.ai) và TTS <code>TTS_AzureTTS</code>; model <code>LLM_ClaudeLLM</code> (gọi thẳng Anthropic) đã tạo nhưng đang tắt.
+</li><li>
+5 giọng mới.
+</li><li>
+Prompt nhân vật của <code>TamAgent</code>: viết lại hoàn toàn bằng tiếng Việt (cô bạn Gen Z ở Sài Gòn), thay cho bản dịch "cô gái Đài Loan" có chèn câu lóng tiếng Anh.
+</li><li>
+<code>english-only.sql</code> (đổi tên model sang tiếng Anh).
+</li><li>
+Âm thanh hệ thống tiếng Trung đã được thay. Bản gốc lưu ở <code>backups/zh-assets/</code>.
+</li></ul>
+<h3 id="314-nâng-cấp-lên-bản-mới-của-dự-án-gốc">3.14 Nâng cấp lên bản mới của dự án gốc</h3>
+<ol><li>
+Sao lưu DB (mục 3.17).
+</li><li>
+Gắn tag rollback cho image đang chạy.
+</li><li>
+Tải mã nguồn bản mới về thư mục tạm. Đọc <strong>release notes</strong>, đặc biệt phần thay đổi DB, vì manager-api sẽ tự chạy Liquibase.
+</li><li>
+Áp lần lượt các file trong <code>patches/</code>:
+</li></ol>
+<pre class="code"><code class="lang-bash">patch -p0 --dry-run &lt; patches/&lt;file&gt;.patch</code></pre>
+<p>Nếu báo xung đột thì sửa tay rồi tạo lại patch.</p>
+<ol start="5"><li>
+Build lại image server và web, khởi động lại, rồi kiểm tra robot.
+</li><li>
+Lỗi thì rollback image và khôi phục DB.
+</li></ol>
+<h3 id="315-image-docker-và-rollback">3.15 Image Docker và rollback</h3>
+<div class="tw"><table><thead><tr><th>Image</th><th>Ghi chú</th></tr></thead><tbody>
+<tr><td><code>local/xiaozhi-esp32-server:server</code></td><td><strong>Đang chạy</strong>, có đủ mọi patch</td></tr>
+<tr><td><code>…:server-pre-asr-filter</code></td><td>Trước khi thêm bộ lọc câu ảo giác ASR</td></tr>
+<tr><td><code>…:server-pre-claude</code></td><td>Trước khi thêm provider Claude</td></tr>
+<tr><td><code>…:server-pre-azure-region</code></td><td>Trước khi thêm chuẩn hóa region Azure</td></tr>
+<tr><td><code>…:server-pre-prompt-vi</code></td><td>Trước khi sửa khung prompt</td></tr>
+<tr><td><code>…:server-pre-azure</code></td><td>Trước khi thêm Azure</td></tr>
+<tr><td><code>…:server-pre-asr-lang</code></td><td>Trước khi thêm <code>language</code> cho ASR</td></tr>
+<tr><td><code>…:server-pre-gemini-fix</code></td><td>Trước khi sửa Gemini</td></tr>
+<tr><td><code>…:server-pre-logs-en</code></td><td>Trước khi dịch log</td></tr>
+<tr><td><code>…:server-pre-english</code></td><td>Bản gốc</td></tr>
+<tr><td><code>local/xiaozhi-esp32-server:web-i18n</code></td><td><strong>Đang chạy</strong>, console tiếng Anh</td></tr>
+<tr><td><code>local/mcp-endpoint-server:latest</code> (= <code>:0f9302f</code>)</td><td><strong>Đang chạy</strong>, MCP access point, khoảng 200 MB</td></tr>
+<tr><td><code>local/xiaozhi-esp32-server:web-upstream-20261015</code></td><td>Bản web gốc</td></tr>
+<tr><td><code>ghcr.io/xinnan-tech/xiaozhi-esp32-server:server-base</code></td><td>Nền: Python và thư viện</td></tr>
+</tbody></table></div>
+<p>Mỗi image server khoảng 3,1 GB. Có thể xóa bớt các tag cũ khi đã ổn định.</p>
+<h3 id="316-sao-lưu">3.16 Sao lưu</h3>
+<p>Thư mục <code>backups/</code> (quyền <code>700</code>, file DB quyền <code>600</code>):</p>
+<div class="tw"><table><thead><tr><th>File</th><th>Thời điểm</th><th>Nội dung</th></tr></thead><tbody>
+<tr><td><code>20261019-155234/</code></td><td>19/10</td><td>Cấu hình simple mode</td></tr>
+<tr><td><code>pre-english-2026-12-04-0152.sql</code></td><td>04/12 01:52</td><td>DB trước khi dịch tiếng Anh</td></tr>
+<tr><td><code>db/before-i18n-20261204-131845.sql</code></td><td>04/12 13:18</td><td>Trước khi đổi console</td></tr>
+<tr><td><code>db/before-vi-20261205-063554.sql</code></td><td>05/12 06:35</td><td>Trước khi cấu hình tiếng Việt</td></tr>
+<tr><td><code>db/before-groq-20261205-071323.sql</code></td><td>05/12 07:13</td><td>Trước khi chuyển sang Groq và thêm Azure</td></tr>
+<tr><td><code>db/before-lang-vi-20261205-143619.sql</code></td><td>05/12 14:36</td><td>Trước khi đổi ngôn ngữ agent sang Vietnamese</td></tr>
+<tr><td><code>db/before-prompt-vi-20261205-144748.sql</code></td><td>05/12 14:47</td><td>Trước khi thay prompt nhân vật</td></tr>
+<tr><td><code>db/before-azure-switch-20261205-154425.sql</code></td><td>05/12 15:44</td><td>Trước khi chuyển TTS sang Azure</td></tr>
+<tr><td><code>db/before-claude-20261205-154931.sql</code></td><td>05/12 15:49</td><td>Trước khi thêm Claude và chuyển LLM</td></tr>
+<tr><td><code>db/before-mcp-endpoint-20261206-151217.sql</code></td><td>06/12 15:12</td><td>Trước khi bật MCP access point</td></tr>
+<tr><td><code>docker-compose.yml.before-mcp-endpoint-*</code></td><td>06/12</td><td>Compose trước khi thêm container MCP</td></tr>
+<tr><td><code>zh-assets/</code></td><td>04/12</td><td>Âm thanh hệ thống tiếng Trung gốc</td></tr>
+</tbody></table></div>
+<p>Ngoài ra: <code>/home/ubuntu/sky-rooms/deploy/Caddyfile.bak-20261206-*-before-xiaozhi-restore</code> là Caddyfile trước khi sửa ngày 06/12.</p>
+<p><strong>Chưa có sao lưu tự động.</strong></p>
+<h3 id="317-sổ-tay-vận-hành">3.17 Sổ tay vận hành</h3>
+<p>Chạy tất cả lệnh trong <code>/home/ubuntu/xiaozhi-server</code>.</p>
+<h4 id="xem-log">Xem log</h4>
+<p>Mỗi container có log riêng:</p>
+<div class="tw"><table><thead><tr><th>Container</th><th>Log có gì</th></tr></thead><tbody>
+<tr><td><code>xiaozhi-esp32-server</code></td><td><strong>Hội thoại</strong>: robot kết nối, chữ ASR, câu trả lời, tool, lỗi TTS/LLM</td></tr>
+<tr><td><code>xiaozhi-esp32-server-web</code></td><td>Console, manager-api, OTA và kích hoạt robot</td></tr>
+<tr><td><code>mcp-endpoint-server</code></td><td>MCP access point: tool nối vào, lời gọi tool</td></tr>
+<tr><td><code>sky-rooms-caddy-1</code></td><td>Cửa ngõ HTTPS: chứng chỉ, lỗi định tuyến</td></tr>
+<tr><td><code>xiaozhi-esp32-server-db</code>, <code>xiaozhi-esp32-server-redis</code></td><td>Ít khi cần, chỉ khi DB hoặc cache lỗi</td></tr>
+</tbody></table></div>
+<p>Xem log server theo thời gian thực (nhấn <code>Ctrl+C</code> để thoát):</p>
+<pre class="code"><code class="lang-bash">docker logs -f --tail 100 xiaozhi-esp32-server</code></pre>
+<p>Chỉ xem các dòng hội thoại, bỏ các dòng kỹ thuật:</p>
+<pre class="code"><code class="lang-bash">docker logs -f --tail 200 xiaozhi-esp32-server 2&gt;&amp;1 | grep --line-buffered -E &quot;Text:|Ignored ASR|LLM received|Sending audio message: SentenceType.FIRST|Executing tool|TTS failed|ERROR|Client disconnected&quot;</code></pre>
+<p>Xem log trong một khoảng thời gian gần đây (<code>30m</code>, <code>3h</code>, <code>1d</code>…):</p>
+<pre class="code"><code class="lang-bash">docker logs --since 3h xiaozhi-esp32-server 2&gt;&amp;1 | grep -E &quot;Text:|Ignored ASR|Sending audio message: SentenceType.FIRST|Executing tool|ERROR&quot;</code></pre>
+<p>Xem log giữa hai mốc giờ. Mốc giờ trong lệnh tính theo <strong>giờ của VM (UTC)</strong>, tức <strong>giờ Việt Nam trừ 7</strong>; còn giờ in trong từng dòng log là giờ Việt Nam. Ví dụ, muốn xem 9:00–9:35 sáng giờ Việt Nam:</p>
+<pre class="code"><code class="lang-bash">docker logs --since &quot;2026-12-06T02:00:00&quot; --until &quot;2026-12-06T02:35:00&quot; xiaozhi-esp32-server</code></pre>
+<p>Lưu log ra file, bỏ dòng có token của robot, để gửi cho người khác:</p>
+<pre class="code"><code class="lang-bash">docker logs --since 1h xiaozhi-esp32-server 2&gt;&amp;1 | grep -v &quot;conn - Headers&quot; &gt; ~/xiaozhi-log.txt</code></pre>
+<p>Xem log các container khác, thay tên container:</p>
+<pre class="code"><code class="lang-bash">docker logs -f --tail 100 xiaozhi-esp32-server-web</code></pre>
+<p>Log khởi động của <code>mcp-endpoint-server</code> in ra <strong>khóa và token</strong>; đừng gửi log thô của container này cho người khác.</p>
+<h4 id="đọc-một-lượt-hội-thoại-trong-log">Đọc một lượt hội thoại trong log</h4>
+<div class="tw"><table><thead><tr><th>Dòng log</th><th>Nghĩa</th></tr></thead><tbody>
+<tr><td><code>conn - Headers: {...}</code></td><td>Robot mở kết nối mới (dòng này chứa token, đừng chia sẻ)</td></tr>
+<tr><td><code>Received listen message: ... &quot;state&quot;:&quot;start&quot;</code></td><td>Robot bắt đầu nghe</td></tr>
+<tr><td><code>asr.base - Text: ...</code></td><td>Whisper đã chép xong lời nói</td></tr>
+<tr><td><code>Ignored ASR hallucination: ...</code></td><td>Câu bị bộ lọc ảo giác bỏ qua, không gửi LLM</td></tr>
+<tr><td><code>LLM received user message: ...</code></td><td>Câu được gửi cho LLM</td></tr>
+<tr><td><code>Executing tool: &lt;tên&gt;, args: {...}</code></td><td>LLM gọi tool (của robot, plugin hoặc MCP access point)</td></tr>
+<tr><td><code>Sending audio message: SentenceType.FIRST, &lt;câu&gt;</code></td><td>Một câu trả lời được gửi xuống robot để phát</td></tr>
+<tr><td><code>TTS succeeded: ..., retried 0 times</code></td><td>Azure đã đọc xong câu; <code>retried</code> &gt; 0 là có lỗi mạng</td></tr>
+<tr><td><code>Sending audio message: SentenceType.LAST</code></td><td>Hết lượt trả lời</td></tr>
+<tr><td><code>Client disconnected</code></td><td>Robot đóng kết nối</td></tr>
+</tbody></table></div>
+<p>Cách đo độ trễ: lấy giờ dòng <code>Text:</code> trừ giờ dòng <code>SentenceType.FIRST</code> đầu tiên sau đó. Đó là thời gian LLM nghĩ ra câu đầu (thường 2–3 giây). Ví dụ đọc log thật ở <a href="#17-ví-dụ-thật-lấy-từ-log-server">mục 1.7</a>.</p>
+<h4 id="lệnh-khác">Lệnh khác</h4>
+<p>Kiểm tra MCP access point còn sống:</p>
+<pre class="code"><code class="lang-bash">curl -s https://xiaozhi.pinkgarden.dev/mcp_endpoint/</code></pre>
+<p>Khởi động lại server Python:</p>
+<pre class="code"><code class="lang-bash">docker compose restart xiaozhi-esp32-server</code></pre>
+<p>Xóa cache cấu hình trong Redis (sau khi sửa thẳng DB):</p>
+<pre class="code"><code class="lang-bash">docker exec xiaozhi-esp32-server-redis sh -c &#x27;for p in &quot;model:*&quot; &quot;agent*&quot; &quot;*config*&quot; &quot;*voice*&quot;; do redis-cli --scan --pattern &quot;$p&quot; | xargs -r redis-cli del; done&#x27;</code></pre>
+<p>Trước khi build lại, gắn tag rollback cho image hiện tại:</p>
+<pre class="code"><code class="lang-bash">docker tag local/xiaozhi-esp32-server:server local/xiaozhi-esp32-server:server-pre-&lt;ten&gt;</code></pre>
+<p>Build lại image server sau khi sửa mã nguồn và khởi động lại:</p>
+<pre class="code"><code class="lang-bash">docker build -q -f src/Dockerfile-server -t local/xiaozhi-esp32-server:server src &amp;&amp; docker compose up -d xiaozhi-esp32-server</code></pre>
+<p>Rollback về một tag cũ:</p>
+<pre class="code"><code class="lang-bash">docker tag local/xiaozhi-esp32-server:server-pre-azure local/xiaozhi-esp32-server:server &amp;&amp; docker compose up -d xiaozhi-esp32-server</code></pre>
+<p>Sao lưu DB:</p>
+<pre class="code"><code class="lang-bash">docker exec xiaozhi-esp32-server-db sh -c &#x27;mysqldump -uroot -p&quot;$MYSQL_ROOT_PASSWORD&quot; xiaozhi_esp32_server&#x27; &gt; backups/db/manual-$(date +%Y%m%d-%H%M%S).sql &amp;&amp; chmod 600 backups/db/*.sql</code></pre>
+<p>Khôi phục DB:</p>
+<pre class="code"><code class="lang-bash">docker exec -i xiaozhi-esp32-server-db sh -c &#x27;mysql -uroot -p&quot;$MYSQL_ROOT_PASSWORD&quot; xiaozhi_esp32_server&#x27; &lt; backups/db/&lt;file&gt;.sql</code></pre>
+<p><strong>Đọc log khi robot chậm.</strong> Mỗi lượt có các dòng theo thứ tự:</p>
+<ol><li>
+<code>Received listen</code>
+</li><li>
+<code>file path: …wav</code> (nói xong)
+</li><li>
+<code>Text: …</code> (ASR)
+</li><li>
+<code>LLM received user message</code>
+</li><li>
+<code>TTS …</code>
+</li><li>
+<code>Sending audio message: FIRST</code>
+</li></ol>
+<p>Khoảng cách thời gian lớn nhất giữa các dòng chính là chỗ chậm.</p>
+<h3 id="318-bảo-mật">3.18 Bảo mật</h3>
+<ul><li>
+<strong>Mở ra Internet:</strong> chỉ cổng 80/443 của Caddy.
+</li><li>
+<strong>Robot ↔ server:</strong>
+<ul><li>
+luôn mã hóa TLS;
+</li><li>
+WebSocket yêu cầu token (<code>server.auth.enabled=true</code>);
+</li><li>
+robot lạ chưa kích hoạt chỉ nhận được mã 6 số, không trò chuyện được.
+</li></ul>
+</li><li>
+<strong>Server ↔ manager-api:</strong> dùng <code>server.secret</code>, chỉ đi trong mạng Docker nội bộ.
+</li><li>
+<strong>Console:</strong>
+<ul><li>
+đã tắt đăng ký tài khoản mới;
+</li><li>
+có HSTS và <code>noindex</code>.
+</li></ul>
+</li><li>
+<strong>Nơi chứa bí mật:</strong>
+<ul><li>
+<code>.env</code> và <code>docker-compose.yml</code>: mật khẩu MySQL/Redis;
+</li><li>
+<code>data/.config.yaml</code>: secret;
+</li><li>
+<code>ai_model_config.config_json</code>: API key AI;
+</li><li>
+<code>ai_agent_plugin_mapping</code>: key QWeather;
+</li><li>
+<code>sys_params</code>: khóa ký, và <code>server.mcp_endpoint</code> chứa khóa của MCP access point;
+</li><li>
+<code>mcp-endpoint/data/.mcp-endpoint-server.cfg</code>: khóa MCP access point (chủ root, quyền 600).
+</li></ul>
+</li><li>
+<strong>MCP access point:</strong> ai có địa chỉ <code>…/mcp_endpoint/mcp/?token=…</code> của một agent đều nối được tool vào agent đó. Nếu lộ, đổi khóa bằng cách xóa dòng <code>key</code> trong file cfg, restart container (khóa mới tự sinh), rồi cập nhật lại <code>server.mcp_endpoint</code> và tất cả tool đang nối.
+</li><li>
+<strong>File backup SQL chứa toàn bộ API key.</strong> Đừng chia sẻ.
+</li><li>
+Log server đang <strong>ghi nguyên header kết nối của robot, gồm cả token</strong>. Chỉ người có quyền vào VM mới đọc được log, nhưng không nên gửi log thô cho người khác.
+</li></ul>
+<h3 id="319-vấn-đề-đã-biết-và-việc-còn-mở">3.19 Vấn đề đã biết và việc còn mở</h3>
+<div class="tw"><table><thead><tr><th>#</th><th>Vấn đề</th><th>Nguyên nhân / hướng xử lý</th></tr></thead><tbody>
+<tr><td>1</td><td>Robot trả lời bằng tiếng Anh dù prompt yêu cầu tiếng Việt <strong>Đã sửa 05/12</strong></td><td>Khung <code>agent-base-prompt.txt</code> bắt buộc trả lời bằng <code>{{language}}</code>. Biến này lấy từ ngôn ngữ TTS của agent, khi đó đang là <em>English</em>. Đã đổi <code>ai_agent.tts_language</code> / <code>language</code> sang <code>Vietnamese</code>, <code>lang_code</code> sang <code>vi_VN</code>, rồi xóa cache Redis. Backup: <code>backups/db/before-lang-vi-20261205-143619.sql</code>. <strong>Lưu ý:</strong> khi đổi giọng trong console, phải giữ ô Language là <em>Vietnamese</em></td></tr>
+<tr><td>1b</td><td>Vẫn chèn tiếng Anh ("Hellooo~", "No way, for real?", "Goodbye") <strong>Đã sửa 05/12</strong></td><td>Có hai nguồn. (a) Prompt nhân vật mẫu bảo LLM dùng câu lóng tiếng Anh, đã thay bằng prompt tiếng Việt. (b) Khung prompt chung có câu mẫu tiếng Anh, đã sửa bằng <code>server-prompt-vi.patch</code>. Thử lại: "Cảm ơn nha" → "Có gì đâu, cần gì cứ gọi mình nha."</td></tr>
+<tr><td>1c</td><td>Groq free tier giới hạn 8.000 token/phút <strong>Không còn ảnh hưởng LLM</strong></td><td>Từ 05/12, LLM chuyển sang Claude Haiku 5.5 qua vilao.ai. Groq chỉ còn làm ASR (Whisper), có hạn mức riêng</td></tr>
+<tr><td>1d</td><td>LLM đi qua <strong>gateway bên thứ ba</strong> <code>api.vilao.ai</code></td><td>Prompt, lịch sử chat và kết quả tool đi qua dịch vụ trung gian này trước khi tới Claude. Muốn gọi thẳng Anthropic thì dán Anthropic API key vào model <code>LLM_ClaudeLLM</code> (provider <code>claude</code>) và chọn nó cho agent</td></tr>
+<tr><td>2</td><td>TTS Edge tiếng Việt chậm, hay lỗi <strong>Đã sửa 05/12</strong></td><td>Đã chuyển sang Azure AI Speech: Free F0, region <code>eastus</code>, giọng HoaiMy. Provider tự chuẩn hóa tên region gõ kiểu "East US" thành <code>eastus</code></td></tr>
+<tr><td>3</td><td>Whisper "nghe ra" câu không ai nói, ví dụ <em>"Cảm ơn các bạn đã theo dõi và hẹn gặp lại"</em>, khiến robot tưởng người dùng chào tạm biệt và tự tắt</td><td><strong>Đã giảm (05/12):</strong> server bỏ qua các câu ảo giác quen thuộc (lời chào cuối video YouTube, "đăng ký kênh", "Ghiền Mì Gõ", "thanks for watching"…) trước khi gửi cho LLM. Danh sách nằm ở <code>core/utils/asr_hallucination.py</code>; log ghi <code>Ignored ASR hallucination</code>. Patch: <code>patches/server-asr-hallucination-filter.patch</code>. Câu ảo giác mới thì cần thêm tay vào danh sách</td></tr>
+<tr><td>3b</td><td>Whisper đôi khi nghe nhầm câu thật, ví dụ <em>"Mà công mã tấn công cùng lúc 6 vùng…"</em></td><td>Bộ lọc ở lỗi 3 không bắt được loại này. Hướng xử lý: nói gần mic hơn, giảm tiếng ồn; hoặc thử ASR khác cho tiếng Việt (Azure Speech-to-Text)</td></tr>
+<tr><td>4</td><td>Thành phố mặc định của plugin thời tiết là 广州</td><td>Đổi trong cấu hình plugin của agent</td></tr>
+<tr><td>5</td><td>LLM đôi khi vẫn chèn emoji</td><td>Thêm bộ lọc emoji trước TTS</td></tr>
+<tr><td>6</td><td>Plugin tin tức dùng nguồn Trung Quốc</td><td>Robot đã có tool VnExpress, có thể tắt newsnow</td></tr>
+<tr><td>7</td><td>Chưa có sao lưu DB tự động</td><td>Thêm cron <code>mysqldump</code> hằng ngày, giữ 7 bản</td></tr>
+<tr><td>8</td><td>Các image rollback chiếm khoảng 15 GB</td><td>Xóa tag cũ khi đã ổn định</td></tr>
+<tr><td>9</td><td>Log có ghi token của robot</td><td>Có thể vá để che header <code>authorization</code> khi ghi log</td></tr>
+<tr><td>10</td><td>Robot kết nối rồi ngắt liên tục (ví dụ 7 lần trong 25 giây lúc 23:02 ngày 05/12)</td><td>Log ghi <code>Client disconnected</code> khoảng 1 s sau <code>listen start</code>, nghĩa là <strong>robot</strong> đóng kết nối, server không lỗi. Thường do bấm nút hoặc gọi wake word liên tục. Nếu không làm gì mà vẫn xảy ra thì cần xem log serial của robot</td></tr>
+<tr><td>11</td><td>Câu trả lời đầu tiên của phiên mất khoảng 6 s ở LLM</td><td>Các lượt sau khoảng 3 s. Nghi do gateway vilao.ai và prompt dài (khoảng 8.000 ký tự + tool). Hướng xử lý: đo thêm vài phiên; rút gọn prompt hoặc tắt plugin không dùng; hoặc gọi thẳng Anthropic qua <code>LLM_ClaudeLLM</code></td></tr>
+<tr><td>12</td><td>Caddyfile trên đĩa thiếu các khối xiaozhi <strong>Đã sửa 06/12</strong></td><td>Xem lưu ý ở <a href="#34-mạng-tên-miền-caddy">mục 3.4</a>. Khi sky-rooms deploy lại cần kiểm tra</td></tr>
+<tr><td>13</td><td>Log khởi động của <code>mcp-endpoint-server</code> in ra khóa và token</td><td>Hành vi của bản gốc. Chỉ người vào được VM mới đọc được; đừng gửi log thô</td></tr>
+<tr><td>14</td><td>Chưa thử tool MCP thật qua access point</td><td>Hạ tầng đã kiểm tra (Caddy, health check, manager-api trả địa chỉ <code>wss://…/call/</code> cho agent). Cần chạy thử <code>mcp-calculator</code> từ laptop như hướng dẫn ở mục 3.10</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="phụ-lục--thuật-ngữ">Phụ lục · Thuật ngữ</h2>
+<div class="tw"><table><thead><tr><th>Thuật ngữ</th><th>Giải thích</th></tr></thead><tbody>
+<tr><td><strong>ESP32-S3</strong></td><td>Vi điều khiển có Wi-Fi/Bluetooth của Espressif; "bộ não" phần cứng của robot</td></tr>
+<tr><td><strong>Vi điều khiển (MCU)</strong></td><td>Máy tính tí hon trong một chip, chạy một chương trình duy nhất</td></tr>
+<tr><td><strong>Firmware</strong></td><td>Chương trình nạp trong chip (ở đây là <code>ostb-xiaozhi-3st</code> 2.4.2.1)</td></tr>
+<tr><td><strong>ESP-IDF</strong></td><td>Bộ công cụ chính thức để viết và build firmware cho chip Espressif</td></tr>
+<tr><td><strong>FreeRTOS</strong></td><td>Hệ điều hành thời gian thực tí hon, chạy nhiều task song song trên chip</td></tr>
+<tr><td><strong>Flash / PSRAM / SRAM</strong></td><td>Bộ nhớ lưu trữ / RAM phụ gắn ngoài / RAM trong chip</td></tr>
+<tr><td><strong>Phân vùng (partition)</strong></td><td>Một vùng trong flash có mục đích riêng (firmware, cài đặt, assets…)</td></tr>
+<tr><td><strong>Bootloader</strong></td><td>Chương trình mồi, chạy đầu tiên để nạp firmware</td></tr>
+<tr><td><strong>NVS</strong></td><td>Non-Volatile Storage: vùng lưu cài đặt, không mất khi tắt điện</td></tr>
+<tr><td><strong>GPIO</strong></td><td>Chân vào/ra đa dụng của chip</td></tr>
+<tr><td><strong>I2S / I2C / SPI / UART</strong></td><td>Các chuẩn nối dây giữa chip và linh kiện (âm thanh / lệnh / tốc độ cao / nối tiếp)</td></tr>
+<tr><td><strong>LVGL</strong></td><td>Thư viện vẽ giao diện đồ họa cho màn hình nhỏ</td></tr>
+<tr><td><strong>OTA</strong></td><td>Over-The-Air: cập nhật firmware và nhận cấu hình qua mạng</td></tr>
+<tr><td><strong>PCM</strong></td><td>Âm thanh dạng số chưa nén</td></tr>
+<tr><td><strong>Opus</strong></td><td>Codec nén giọng nói độ trễ thấp</td></tr>
+<tr><td><strong>AFE / AEC / NS</strong></td><td>Bộ xử lý âm thanh đầu vào / khử tiếng vọng / lọc ồn</td></tr>
+<tr><td><strong>WakeNet</strong></td><td>Mô hình nhận từ đánh thức chạy trên chip ESP32</td></tr>
+<tr><td><strong>WebSocket / WSS</strong></td><td>Kết nối hai chiều giữ mở liên tục; WSS là bản mã hóa</td></tr>
+<tr><td><strong>VAD</strong></td><td>Voice Activity Detection: phát hiện có người đang nói</td></tr>
+<tr><td><strong>ASR / STT</strong></td><td>Chuyển giọng nói thành chữ</td></tr>
+<tr><td><strong>LLM / SLM</strong></td><td>Mô hình ngôn ngữ lớn / LLM phụ cho việc nền</td></tr>
+<tr><td><strong>TTS</strong></td><td>Chuyển chữ thành giọng nói</td></tr>
+<tr><td><strong>SSML</strong></td><td>Ngôn ngữ đánh dấu điều khiển giọng đọc (tốc độ, cao độ)</td></tr>
+<tr><td><strong>Tool / function calling</strong></td><td>LLM yêu cầu chạy một hàm rồi dùng kết quả để trả lời</td></tr>
+<tr><td><strong>MCP</strong></td><td>Model Context Protocol: chuẩn khai báo và gọi tool (JSON-RPC 2.0)</td></tr>
+<tr><td><strong>Agent</strong></td><td>Một "nhân cách" cấu hình trong console (prompt, AI, giọng, plugin)</td></tr>
+<tr><td><strong>Provider</strong></td><td>Một module Python kết nối tới một nhà cung cấp AI cụ thể</td></tr>
+<tr><td><strong>manager-api / manager-web</strong></td><td>Backend Java / giao diện web quản trị</td></tr>
+<tr><td><strong>Caddy</strong></td><td>Web server tự cấp HTTPS, làm cửa ngõ cho các dịch vụ</td></tr>
+<tr><td><strong>Docker / container / image</strong></td><td>Công nghệ đóng gói phần mềm; image là "khuôn", container là bản đang chạy</td></tr>
+<tr><td><strong>Redis</strong></td><td>Bộ nhớ đệm tốc độ cao</td></tr>
+<tr><td><strong>Liquibase</strong></td><td>Công cụ tự tạo và nâng cấp cấu trúc bảng DB</td></tr>
+<tr><td><strong>Groq</strong></td><td>Nhà cung cấp chạy AI trên chip LPU, rất nhanh, API tương thích OpenAI</td></tr>
+<tr><td><strong>Azure AI Speech</strong></td><td>Dịch vụ giọng nói chính thức của Microsoft; gói F0 miễn phí, S0 trả phí</td></tr>
+</tbody></table></div>
+</main>
+</div>
+<script>
+(function(){
+  var root=document.documentElement,btn=document.querySelector('.theme-btn');
+  try{var t=localStorage.getItem('theme');if(t)root.setAttribute('data-theme',t)}catch(e){}
+  btn.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    var n=cur==='dark'?'light':'dark';root.setAttribute('data-theme',n);try{localStorage.setItem('theme',n)}catch(e){}
+  });
+  var links=[].slice.call(document.querySelectorAll('nav.toc a'));
+  var map={};links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a});
+  var obs=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.remove('active')});var a=map[e.target.id];if(a)a.classList.add('active')}})},{rootMargin:'0px 0px -75% 0px'});
+  document.querySelectorAll('main h2[id], main h3[id]').forEach(function(h){obs.observe(h)});
+})();
+</script>
+</body>
+</html>

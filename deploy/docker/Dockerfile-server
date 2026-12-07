@@ -1,0 +1,8 @@
+# xiaozhi-server = upstream server-base image (Python 3.10 + all pip deps, linux/amd64 + arm64)
+# pinned to the digest the VM runs, plus the code in main/xiaozhi-server of this repo.
+# To rebuild the base itself instead, use Dockerfile-server-base at the repo root.
+FROM ghcr.io/xinnan-tech/xiaozhi-esp32-server@sha256:aebc276129fc0f91712be2f02a44c80ebc488451864fbae159e8419ec7416efa
+
+WORKDIR /opt/xiaozhi-esp32-server
+COPY . .
+CMD ["python", "app.py"]

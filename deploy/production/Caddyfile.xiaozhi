@@ -1,0 +1,32 @@
+xiaozhi.pinkgarden.dev {
+    # Device WebSocket
+    handle /xiaozhi/v1/* {
+        reverse_proxy xiaozhi-esp32-server:8000
+    }
+    # Full mode: OTA/activation is served by manager-api in the web container
+    handle /xiaozhi/ota/* {
+        reverse_proxy xiaozhi-esp32-server-web:8002
+    }
+    # MCP access point (mcp-endpoint-server): /mcp_endpoint/mcp/ for tool servers,
+    # /mcp_endpoint/call/ for xiaozhi-server and manager-api, /mcp_endpoint/health?key=
+    handle /mcp_endpoint/* {
+        reverse_proxy mcp-endpoint-server:8004
+    }
+    # Vision explain and other server HTTP endpoints
+    handle {
+        reverse_proxy xiaozhi-esp32-server:8003
+    }
+}
+
+# xiaozhi console (manager-web + manager-api)
+console.pinkgarden.dev {
+    encode zstd gzip
+    reverse_proxy xiaozhi-esp32-server-web:8002
+    header {
+        -Server
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Robots-Tag "noindex, nofollow"
+    }
+}
