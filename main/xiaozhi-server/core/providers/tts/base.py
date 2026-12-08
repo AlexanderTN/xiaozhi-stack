@@ -545,6 +545,18 @@ class TTSProviderBase(ABC):
             return end - 1
         return -1
 
+    @staticmethod
+    def _is_sentence_dot(text: str, i: int) -> bool:
+        """Latin full stop as a sentence end (Vietnamese/English have no "。"): only when
+        whitespace follows (so "3.14" and a dot still waiting for the next token are not cut)
+        and no digit precedes it (list numbers "1. ", "năm 2026.")."""
+        return (
+            text[i] == "."
+            and i + 1 < len(text)
+            and text[i + 1].isspace()
+            and (i == 0 or not text[i - 1].isdigit())
+        )
+
     def _get_segment_text(self) -> Optional[str]:
         # 合并当前全部文本并处理未分割部分
         full_text = "".join(self.tts_text_buff)
@@ -561,7 +573,7 @@ class TTSProviderBase(ABC):
         # 取每种标点最后出现位置的最早者作为切分点（与逐个 rfind 再取最小值等价）
         last_seen = {}
         for i, ch in enumerate(current_text):
-            if ch in punctuations_to_use:
+            if ch in punctuations_to_use or self._is_sentence_dot(current_text, i):
                 last_seen[ch] = i
         last_punct_pos = min(last_seen.values(), default=-1)
 
