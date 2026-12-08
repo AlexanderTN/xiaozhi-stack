@@ -23,9 +23,12 @@ deploy/
 ├── db/init/                  # MySQL seed, applied on the FIRST start only
 │   ├── 01-schema.sql         #   all tables + Liquibase history
 │   └── 02-config.sql         #   models, voices, agent templates, params — secrets blanked
+├── db/local-ai.sql           # offline model configs + voices (applied by the scripts, not on init)
 ├── scripts/
 │   ├── setup.sh              # build + start + wire URLs/keys (re-runnable)
+│   ├── ai-mode.sh            # switch the robot between cloud and offline models
 │   └── export-db-seed.sh     # refresh db/init from a running stack (run on the VM)
+├── local-ai/                 # OFFLINE fallback: Vietnamese ASR + LLM + TTS on the Windows host
 ├── production/               # how the VM runs it (compose, Caddy blocks) — reference only
 └── docs/ARCHITECTURE.md|html # full guide (Vietnamese): pipeline, ops, logs, MCP
 ```
@@ -88,6 +91,21 @@ After changing code in `main/xiaozhi-server`:
 `docker compose up -d --build xiaozhi-esp32-server`.
 Start over from scratch (deletes the local DB, accounts, chat history):
 `docker compose down -v` then `./scripts/setup.sh`.
+
+## Offline mode (no cloud models)
+
+When voice/text must not leave the machine, run everything locally. ASR is a Zipformer
+Vietnamese model, the LLM is Qwen3 4B on the iGPU, TTS is VieNeu with the voice Trúc Ly, and
+vision is Gemma 3. The first audio arrives ~4–5 s after you stop speaking. Setup and
+details: [`local-ai/README.md`](local-ai/README.md). After a Windows reboot:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\local-ai\start-local-ai.ps1 -Background
+```
+
+```bash
+./scripts/ai-mode.sh local    # back with: ./scripts/ai-mode.sh cloud   (state: status)
+```
 
 ## What is and is not carried over
 

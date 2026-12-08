@@ -1,0 +1,9 @@
+vieneu==3.8.7
+sherpa-onnx==2.0.3
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+python-multipart
+soundfile==0.14.0
+numpy==2.2.6
+scipy==1.15.3
+httpx

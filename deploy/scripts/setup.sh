@@ -25,6 +25,10 @@ if [ -z "${HOST_IP:-}" ]; then
 fi
 echo "==> HOST_IP = $HOST_IP"
 
+# Address of the offline AI host (local-ai/) as the containers see it; written to .env
+./scripts/ai-mode.sh host
+export LOCAL_AI_HOST="$(sed -n 's/^LOCAL_AI_HOST=//p' .env | tr -d '\r')"
+
 dc()    { docker compose "$@"; }
 sql()   { dc exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" xiaozhi-esp32-server-db \
             mysql -uroot -N --default-character-set=utf8mb4 xiaozhi_esp32_server "$@"; }
@@ -77,6 +81,9 @@ set_key LLM_ClaudeHaiku api_key LLM_API_KEY
 set_key LLM_ClaudeLLM   api_key ANTHROPIC_API_KEY
 set_key TTS_AzureTTS    api_key AZURE_SPEECH_KEY
 [ -n "${AZURE_SPEECH_REGION:-}" ] && model_set TTS_AzureTTS region "$AZURE_SPEECH_REGION"
+
+echo "==> Registering the offline fallback models (local-ai/, switch with scripts/ai-mode.sh)"
+./scripts/ai-mode.sh models
 
 echo "==> Writing server-data/.config.yaml"
 umask 077

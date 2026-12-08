@@ -16,6 +16,8 @@ services:
     restart: unless-stopped
     depends_on: [xiaozhi-esp32-server-web]
     security_opt: [seccomp:unconfined]
+    extra_hosts:                        # offline AI fallback (local-ai/), see scripts/ai-mode.sh
+      - "local-ai:${LOCAL_AI_HOST:-host-gateway}"
     environment:
       - TZ=${TZ:-Asia/Ho_Chi_Minh}
     ports:
@@ -38,6 +40,8 @@ services:
         condition: service_healthy
     ports:
       - "${BIND_ADDR:-0.0.0.0}:8002:8002"
+    extra_hosts:                        # manager-api calls the LLM for chat titles/summaries
+      - "local-ai:${LOCAL_AI_HOST:-host-gateway}"
     environment:
       - TZ=${TZ:-Asia/Ho_Chi_Minh}
       - SPRING_DATASOURCE_DRUID_URL=jdbc:mysql://xiaozhi-esp32-server-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10

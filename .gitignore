@@ -203,3 +203,12 @@ deploy/.env
 deploy/server-data/
 deploy/models/
 deploy/music/
+# deploy/local-ai (offline AI fallback) — models, key, logs, conversation data
+deploy/local-ai/models/
+deploy/local-ai/.api_key
+deploy/local-ai/local-ai.log*
+deploy/local-ai/llm_dumps/
+deploy/local-ai/last_llm_request.json
+deploy/local-ai/prompt_seed.json
+deploy/local-ai/bench_out/
+deploy/local-ai/__pycache__/
